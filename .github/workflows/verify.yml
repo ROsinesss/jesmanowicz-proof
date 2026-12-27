@@ -57,20 +57,38 @@ jobs:
           cp lean/verify_axioms.lean _upstream_oai_math/lean/verify_axioms.lean
           printf '\nlean_lib Jesmanowicz\n' >> _upstream_oai_math/lean/lakefile.lean
 
-      - name: Cache Lake dependencies and prebuilt Mathlib/OAI oleans
-        uses: actions/cache@v4
+      - name: Restore cached Lake dependencies and prebuilt OAI/Beal oleans
+        id: oai-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             _upstream_oai_math/lean/.lake/packages
             _upstream_oai_math/lean/.lake/build
-          key: oai-math-${{ env.OAI_MATH_SHA }}-${{ env.LEAN_TOOLCHAIN }}
+          key: oai-beal-${{ env.OAI_MATH_SHA }}-${{ env.LEAN_TOOLCHAIN }}
 
       - name: Fetch prebuilt Mathlib cache and upstream deps
+        if: steps.oai-cache.outputs.cache-hit != 'true'
         working-directory: _upstream_oai_math/lean
         run: |
           lake exe cache get || true
 
-      - name: Build Jesmanowicz.Main (Beal + Jesmanowicz closure only)
+      - name: Build upstream OAI.NumberTheory.Beal.Main
+        working-directory: _upstream_oai_math/lean
+        env:
+          GLIBC_TUNABLES: glibc.malloc.mmap_max=0:glibc.malloc.arena_max=1
+        run: |
+          lake build OAI.NumberTheory.Beal.Main
+
+      - name: Save OAI/Beal build cache before Jesmanowicz build
+        if: steps.oai-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            _upstream_oai_math/lean/.lake/packages
+            _upstream_oai_math/lean/.lake/build
+          key: oai-beal-${{ env.OAI_MATH_SHA }}-${{ env.LEAN_TOOLCHAIN }}
+
+      - name: Build Jesmanowicz.Main
         working-directory: _upstream_oai_math/lean
         env:
           GLIBC_TUNABLES: glibc.malloc.mmap_max=0:glibc.malloc.arena_max=1

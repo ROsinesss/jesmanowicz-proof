@@ -1,3 +1,5 @@
+import Mathlib.Data.Nat.Factorization.Basic
+import Mathlib.Tactic
 import Jesmanowicz.DegreeSixParam
 import Jesmanowicz.FiberParam
 import Jesmanowicz.Reduction
@@ -63,16 +65,26 @@ theorem jesmanowicz_general (certs : ComputationalCertificates)
   obtain ⟨a, ha_eq⟩ := hnX
   obtain ⟨b, hb_eq⟩ := hnY
   obtain ⟨c, hc_eq⟩ := hnW
-  have hX' : X = a * n := by linarith
-  have hY' : Y = b * n := by linarith
-  have hW' : W = c * n := by linarith
-  have ha : 0 < a := by nlinarith
-  have hb : 0 < b := by nlinarith
-  have hc : 0 < c := by nlinarith
+  have hX' : X = a * n := by rw [ha_eq, mul_comm]
+  have hY' : Y = b * n := by rw [hb_eq, mul_comm]
+  have hW' : W = c * n := by rw [hc_eq, mul_comm]
+  have ha : 0 < a := by
+    rcases Nat.eq_zero_or_pos a with rfl | h
+    · simp at hX'; omega
+    · exact h
+  have hb : 0 < b := by
+    rcases Nat.eq_zero_or_pos b with rfl | h
+    · simp at hY'; omega
+    · exact h
+  have hc : 0 < c := by
+    rcases Nat.eq_zero_or_pos c with rfl | h
+    · simp at hW'; omega
+    · exact h
   have hcop : a.Coprime b := by
-    have : Nat.gcd (n * a) (n * b) = n := rfl
-    rw [Nat.gcd_mul_left] at this
-    exact Nat.eq_of_mul_eq_mul_left hn_pos (by simpa [mul_one] using this)
+    have hgcd : Nat.gcd (n * a) (n * b) = n := by
+      rw [← ha_eq, ← hb_eq]
+    rw [Nat.gcd_mul_left] at hgcd
+    exact Nat.eq_of_mul_eq_mul_left hn_pos (by rwa [mul_one])
   have hpyth' : a ^ 2 + b ^ 2 = c ^ 2 := by
     have : (a ^ 2 + b ^ 2) * n ^ 2 = c ^ 2 * n ^ 2 := by
       rw [hX', hY', hW'] at hpyth
@@ -81,7 +93,7 @@ theorem jesmanowicz_general (certs : ComputationalCertificates)
     exact Nat.eq_of_mul_eq_mul_right (pow_pos hn_pos 2) this
   rw [hX', hY', hW'] at heq
   by_cases hn1 : n = 1
-  · subst hn1
+  · rw [hn1] at heq
     simp only [mul_one] at heq
     exact certs.primitive_no_other_sol a b c x y z ha hb hc hcop hpyth' hx hy hz heq
   · have hn2 : 2 ≤ n := by omega
