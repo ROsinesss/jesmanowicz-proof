@@ -1,0 +1,16 @@
+name = "jesmanowicz"
+version = "0.1.0"
+defaultTargets = ["Jesmanowicz"]
+
+# Pinned to the verified upstream commit of openai/math (Lean 4.34.1, Family 385).
+# Note: Because upstream `openai/math/lean/lakefile.lean` applies `post_update`
+# compatibility patches across transitive packages, CI (`.github/workflows/verify.yml`)
+# builds `Jesmanowicz` directly inside a checkout of `openai/math/lean` at this exact SHA.
+[[require]]
+name = "OAI"
+git = "https://github.com/openai/math.git"
+rev = "0364b3e06d1c3b91010358658966a9ae79491f15"
+subDir = "lean"
+
+[[lean_lib]]
+name = "Jesmanowicz"

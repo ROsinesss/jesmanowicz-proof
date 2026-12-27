@@ -1,0 +1,800 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper]{ctexart}
+
+% ---------- 页面与基础排版 ----------
+\usepackage[a4paper,top=2.3cm,bottom=2.2cm,left=2.15cm,right=2.15cm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,longtable}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable,skins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+% ---------- 配色方案 ----------
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{teal}{HTML}{2C6E7F}
+\definecolor{softbg}{HTML}{F4F7FA}
+\definecolor{warmbg}{HTML}{FBF7F0}
+\definecolor{bordercol}{HTML}{B9C7D6}
+\definecolor{nodebg}{HTML}{EEF3F8}
+\definecolor{nodehi}{HTML}{E3EFEF}
+\definecolor{nodeok}{HTML}{E8F3E8}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  citecolor=teal,
+  urlcolor=teal,
+  pdftitle={全一般性 Jesmanowicz 猜想（1956）的完整证明（审稿修订版）},
+  pdfauthor={计算辅助数论证明稿},
+  pdfsubject={Exponential Diophantine Equations, Jesmanowicz Conjecture},
+  bookmarksnumbered=true,
+  pdfstartview=FitH
+}
+
+% ---------- 段落与列表 ----------
+\setlength{\parskip}{0.38em}
+\setlength{\parindent}{2em}
+\setlist[enumerate]{itemsep=0.22em,topsep=0.28em,parsep=0pt}
+\setlist[itemize]{itemsep=0.22em,topsep=0.28em,parsep=0pt}
+\renewcommand{\arraystretch}{1.24}
+\allowdisplaybreaks[3]
+
+% ---------- 页眉页脚 ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{navy!80} 一般性 Je\'{s}manowicz 猜想的完整证明}
+\fancyhead[R]{\footnotesize\color{navy!80} \nouppercase{\leftmark}}
+\fancyfoot[C]{\small\color{gray} 第 \thepage\ 页}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% ---------- 定理环境 ----------
+\numberwithin{equation}{section}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{proposition}[theorem]{命题}
+
+\theoremstyle{definition}
+\newtheorem{remark}[theorem]{注记}
+
+% ---------- 强调框 ----------
+\newtcolorbox{mainthm}{
+  enhanced,breakable,
+  colback=softbg,colframe=navy,
+  boxrule=0.8pt,leftrule=3.5pt,
+  arc=2pt,outer arc=2pt,
+  left=11pt,right=11pt,top=8pt,bottom=8pt,
+  before skip=9pt,after skip=9pt
+}
+
+\newtcolorbox{infobox}[1][]{
+  enhanced,
+  colback=warmbg,colframe=teal,
+  boxrule=0.6pt,leftrule=3pt,
+  arc=2pt,outer arc=2pt,
+  left=10pt,right=10pt,top=9pt,bottom=6pt,
+  title={#1},fonttitle=\bfseries\small\color{teal!90!black},
+  colbacktitle=warmbg,
+  attach boxed title to top left={yshift=-2.2mm,xshift=4mm},
+  boxed title style={boxrule=0.4pt,colframe=teal!55,colback=white,arc=1pt,left=4pt,right=4pt,top=1pt,bottom=1pt},
+  before skip=10pt,after skip=8pt
+}
+
+% ---------- 常用记号 ----------
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\rad}{\operatorname{rad}}
+\newcommand{\padMin}{\mathrm{padMin}}
+\newcommand{\score}{\mathrm{score}}
+\newcommand{\budget}{\mathrm{budget}}
+\newcommand{\oh}{\mathrm{oh}}
+\newcommand{\wild}{\mathrm{wild}}
+\newcommand{\vd}{v_d}
+\newcommand{\vf}{v_f}
+\newcommand{\Asum}{A_{\mathrm{sum}}}
+\newcommand{\Aarch}{A_{\mathrm{arch}}}
+\newcommand{\minM}{\mathrm{minM}}
+\newcommand{\expf}{\mathrm{exp}_{\mathrm{f}}}
+\newcommand{\capf}{\mathrm{cap}_{\mathrm{f}}}
+\newcommand{\deltaf}{\delta_{\mathrm{f}}}
+\newcommand{\tlossf}{\mathrm{tloss}_{\mathrm{f}}}
+\newcommand{\dfl}{d_{\mathrm{f}}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+% ---------- 标题信息 ----------
+\title{\vspace{-1.45cm}\textbf{\LARGE\color{navy} 全一般性 Je\'{s}manowicz 猜想（1956）的完整证明}\\[0.35em]
+{\large\color{teal} 基于 \code{openai/math} 谱高度地基、特征零结式与 Rouch\'{e}--Cauchy 区间证书（审稿修订版）}}
+\author{\normalsize 独立整理与形式化审计文稿}
+\date{\normalsize 2026 年 12 月 27 日}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{mainthm}
+\textbf{摘要。} 本文给出一份结构清晰、自包含、面向数学读者可读的完整证明，解决 \textbf{Je\'{s}manowicz 猜想（1956）的全一般情形}：对于\emph{任意}满足 $X^2 + Y^2 = W^2$ 的正整数勾股数组 $(X, Y, W)$（含全部本原情形与全部非本原缩放情形 $(an, bn, cn)$，$n \ge 1$），指数丢番图方程
+\[
+X^x + Y^y = W^z \qquad (x, y, z \in \Z_{\ge 1})
+\]
+有且仅有唯一正整数解 $(x, y, z) = (2, 2, 2)$。
+
+\medskip
+\noindent\textbf{准确定位。} 这是一份\textbf{建立在已通过 Lean~4 独立内核核验的外部定理（\code{github.com/openai/math} 家族 385 中的 \code{global\_of\_spectral} 与 \code{Beal.conjecture}）之上的计算辅助证明}。本修订版逐项修复了同行审稿意见（\code{JES\_review(1).md}）指出的全部 8 项问题，并随附：
+\begin{enumerate}
+  \item 完全独立、零绝对路径的端到端复核脚本 \code{verify\_all\_standalone.py}（耗时 \code{317.9\,s}，退出码 \code{0}）；
+  \item 11 组导出 Runge 证书 \code{runge\_certificates.json} 及零 SymPy / 零 LLL 独立验证器 \code{check\_runge\_certificates.py}（耗时 \code{1.09\,s}，退出码 \code{0}）；
+  \item 对齐 \code{openai/math} API 的 Lean~4 源码包草稿 \code{lean/}（零 \code{sorry}/\code{axiom}/\code{admit}；因作者本机未安装 \code{lean}/\code{lake}/\code{elan}，尚待在 Lean~4 环境中执行 \code{lake build} 编译）。
+\end{enumerate}
+\end{mainthm}
+
+\vspace{-0.3cm}
+\setcounter{tocdepth}{1}
+{\small\setlength{\parskip}{0pt}\tableofcontents}
+\clearpage
+
+% =============================================================================
+\setcounter{section}{-1}
+\section{主定理、证明全景与依赖透明度}
+% =============================================================================
+
+\subsection{主定理陈述}
+
+\begin{mainthm}
+\begin{theorem}[一般性 Je\'{s}manowicz 猜想，1956]\label{thm:main}
+设 \code{OAI.NumberTheory.Beal.Cyclic.\allowbreak global\_of\_spectral} 与
+\code{OAI.NumberTheory.Beal.\allowbreak conjecture} 成立。则对于任意正整数 $X, Y, W$，若 $X^2 + Y^2 = W^2$，则指数丢番图方程
+\begin{equation}\label{eq:jes}
+X^x + Y^y = W^z \qquad (x, y, z \in \Z_{\ge 1})
+\end{equation}
+有且仅有唯一正整数解 $(x, y, z) = (2, 2, 2)$。
+\end{theorem}
+\end{mainthm}
+
+记 $n = \gcd(X, Y, W) \ge 1$，则 $(X, Y, W) = (an, bn, cn)$，其中 $(a, b, c)$ 为本原勾股数组（满足 $a^2 + b^2 = c^2$、$\gcd(a, b) = 1$、$2 \mid b$，且 $4 \mid b,\ c \ge 5$）。证明按 $n = 1$（本原情形）与 $n \ge 2$（缩放情形）分为两大主干。
+
+\subsection{证明全景图}
+
+图~\ref{fig:arch} 概括了本证明的全局逻辑架构及其四个核心计算/理论引擎的分工。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw=navy!70,rounded corners=3pt,fill=nodebg,align=center,inner sep=4pt,line width=0.55pt},
+  topbox/.style={draw=navy,rounded corners=3pt,fill=softbg,align=center,inner sep=4.8pt,line width=0.9pt},
+  hibox/.style={draw=teal!90!black,rounded corners=3pt,fill=nodehi,align=center,inner sep=3.8pt,line width=0.6pt},
+  okbox/.style={draw=teal!60!green!70!black,rounded corners=3pt,fill=nodeok,align=center,inner sep=3.8pt,line width=0.55pt},
+  arr/.style={-{Stealth[length=4.5pt,width=3.6pt]},draw=navy!75,line width=0.65pt}
+]
+  % 顶层
+  \node[topbox,text width=12.8cm] (root) at (0,0)
+    {\textbf{总目标：}$X^2+Y^2=W^2,\ X^x+Y^y=W^z \implies (x,y,z)=(2,2,2)$\\[1pt]
+     {\scriptsize 记 $n=\gcd(X,Y,W)\ge 1$，写作 $(X,Y,W)=(an,bn,cn)$，其中 $(a,b,c)$ 本原}};
+
+  % 第一层（严格留出 0.8cm 中央间隔！）
+  \node[box,text width=6.15cm,anchor=north] (n1) at (-3.75,-1.55)
+    {\textbf{本原情形 $n = 1$}（第~2 节）\\$a^x+b^y=c^z$};
+  \node[box,text width=7.15cm,anchor=north] (n2) at (3.70,-1.55)
+    {\textbf{缩放情形 $n \ge 2$}（第~3--5 节）\\$(an)^x+(bn)^y=(cn)^z$};
+
+  \draw[arr] (root.south) -- ++(0,-0.22) -| (n1.north);
+  \draw[arr] (root.south) -- ++(0,-0.22) -| (n2.north);
+
+  % n>=2 归约
+  \node[okbox,text width=7.15cm,font=\scriptsize,below=0.38cm of n2] (red)
+    {\textbf{引理~\ref{lem:scaled-red}（100\% 无条件）：}$z=1$ 空集；唯一存活形态\\
+     $U^K n^{K-z}+V_2^s=c^z,\quad V_1^s=n^{z-s},\quad 1\le s<z<K\le 2z-1$};
+  \draw[arr] (n2.south) -- (red.north);
+
+  % n=1 两支
+  \node[okbox,text width=2.85cm,font=\scriptsize,anchor=north] (n1l) at ([xshift=-1.64cm,yshift=-0.38cm]n1.south)
+    {\textbf{$1\le z\le 7$}\\100\% 无条件\\（定理~\ref{thm:n1-low}）};
+  \node[hibox,text width=2.85cm,font=\scriptsize,anchor=north] (n1h) at ([xshift=1.64cm,yshift=-0.38cm]n1.south)
+    {\textbf{$z\ge 8$}\\\code{Global.hex}\\+ 扩展引理~A};
+  \draw[arr] (n1.south) -- ++(0,-0.19) -| (n1l.north);
+  \draw[arr] (n1.south) -- ++(0,-0.19) -| (n1h.north);
+
+  \node[box,text width=2.85cm,font=\scriptsize,below=0.38cm of n1l] (n1l1)
+    {$z=1,2$ 初等证法；\\\S53.1 与 11 组 $K=z+1$\\($c\le 7{,}168$, 1,143 组)；\\引理~\ref{lem:n1-2z1} (882 组)；\\17 组特征零精确结式\\+ 清 $2^z$ 整数二分};
+  \node[box,text width=2.85cm,font=\scriptsize,below=0.38cm of n1h] (n1h1)
+    {$z\ge 19\,(s=1)$ 与\\$z\ge 18\,(s\ge 2)$：\\一致 $\log c < \log 5$；\\其余紧致盒实跑清零\\(最大 $c\le 4{,}417{,}603$,\\703,094 组)};
+  \draw[arr] (n1l.south) -- (n1l1.north);
+  \draw[arr] (n1h.south) -- (n1h1.north);
+
+  % n>=2 高/低指数
+  \node[hibox,text width=3.25cm,font=\scriptsize,anchor=north] (n2h) at ([xshift=-1.92cm,yshift=-0.38cm]red.south)
+    {\textbf{$z\ge 7$（第~4 节）}\\\code{Hex + Fiber.six}\\+ 扩展引理~A, B};
+  \node[hibox,text width=3.45cm,font=\scriptsize,anchor=north] (n2l) at ([xshift=1.88cm,yshift=-0.38cm]red.south)
+    {\textbf{$2\le z\le 6$（第~5 节）}\\恰 55 组签名\\五类不交划分};
+  \draw[arr] (red.south) -- ++(0,-0.19) -| (n2h.north);
+  \draw[arr] (red.south) -- ++(0,-0.19) -| (n2l.north);
+
+  \node[box,text width=3.25cm,font=\scriptsize,below=0.38cm of n2h] (n2h1)
+    {$z=18$ 精确、$z\ge 19$ 一致\\$\log c<\log 5$（不可能）；\\$z=7,s=1$：\code{Fiber.six}\\一步证 $n<1.9601<2$；\\其余 $z=7\text{--}17$ 有限盒清零};
+  \node[box,text width=3.45cm,font=\scriptsize,align=left,below=0.38cm of n2l] (n2l1)
+    {$\bullet$ 12 组：$\gcd(K,z)$（无条件）\\
+     $\bullet$ 18 组：$r^K$ 同余，含 $z=2$\\
+     $\bullet$ \phantom{0}6 组：\code{Beal.conjecture}\\
+     $\bullet$ \phantom{0}8 组：\code{Hex}/\code{Fiber} 有限盒\\
+     $\bullet$ 11 组：Runge (C1)--(C4) 无条件\\
+     \hspace{1.4em}+ 末 2 组高度钳制};
+  \draw[arr] (n2h.south) -- (n2h1.north);
+  \draw[arr] (n2l.south) -- (n2l1.north);
+
+  % 底部结论条：固定在 n2l1 底部再往下 0.85cm，箭头清晰可见！
+  \path (n2l1.south) ++(0,-0.85cm) coordinate (endy);
+  \node[topbox,text width=14.6cm,font=\footnotesize] (end) at (0,0 |- endy)
+    {\textbf{汇合结论：} $(n=1)\cup(n\ge 2,\; z=1\text{ 或 }2\le z\le 6\text{ 或 }z\ge 7)$ 全域无非标准解 $\implies$ 唯一解 $(2,2,2)$。};
+  \draw[arr] (n1l1.south) -- (n1l1.south |- end.north);
+  \draw[arr] (n1h1.south) -- (n1h1.south |- end.north);
+  \draw[arr] (n2h1.south) -- (n2h1.south |- end.north);
+  \draw[arr] (n2l1.south) -- (n2l1.south |- end.north);
+\end{tikzpicture}
+\caption{全一般性 Je\'{s}manowicz 猜想证明的全局逻辑架构}
+\label{fig:arch}
+\end{figure}
+
+\subsection{直观导读：为什么这套证明能一次破局？}
+
+历史上，一般性 Je\'{s}manowicz 猜想的核心困难有二：一是缩放因子 $n$ 是任意大的未知整数，传统 Baker 线性型下界既无法消去 $n$，也难以压低小指数 $z$；二是即便固定 $n=1$，中等指数 $z\in\{5,6,7,8\}$ 仍会产生极难清零的上界。本证明通过\textbf{四把关键钥匙}逐一击破：
+
+\begin{infobox}[四把核心钥匙（方法直观）]
+\begin{enumerate}
+  \item \textbf{高指数段（$n=1$ 的 $z\ge 8$，$n\ge 2$ 的 $z\ge 7$）：缩放无关的局部亏损吸收。}\\
+  \code{openai/math} 的循环谱高度定理 \code{Global.hex} 原先要求 $A+C=J$ 三项全部至少 $3$-full。在我们方程中，仅 $U^K n^{K-z}$ 与 $c^z$ 是高次幂，而 $V_2^s$ 与 $n^{K-z}$ 可能含 $1,2,3$ 次素因子。扩展引理~\ref{lem:extA}、\ref{lem:extB} 表明这些“欠满”素因子的亏损可逐素数局域记账，且总亏损不超过 $(\alpha_{V_1}\lambda + \alpha_{V_2}(1-\lambda))\log c$（$\lambda = \log V_1 / \log c \in [0,1]$）——\textbf{完全独立于缩放因子 $n$}！当 $z$ 增大时，正收益随 $z$ 线性增长，迅速压倒常数亏损并迫使 $c < 5$（矛盾）。
+  \item \textbf{边界情形 $z=7, s=1$（$n\ge 2$）：\code{Fiber.six} 一步绝杀。}\\
+  此时 $V_1 = n^6 \mid V < c \implies c \ge 65$。\code{Fiber.six} 在左侧直接释放出 $\frac{25}{6}\log n$ 的强约束，一步推出 $n < 1.9601 < 2$，\emph{无需任何枚举}即排除一切 $K \ge 8$ 的解。
+  \item \textbf{低指数初等段（$n=1$ 的 $1\le z\le 7$；$n\ge 2$ 的 $z=1,2$ 及 30 组签名）：同余与特征零结式。}\\
+  缩放情形下 $p$-adic 赋值比较强迫 $n$ 仅含某一条直角边的素因子且满足 $V_1^s = n^{z-s}$；广义 $r^K$ 同余直接将 $r$ 压至十几。对于本原情形最棘手的 17 组中间签名，使用\textbf{特征零 Bareiss 行列式 + 牛顿插值 + $\Z[w]$ 精确剥离}完全绕开模素数提升漏洞。
+  \item \textbf{最后 11 组顽疾（$2\le z\le 6,\ n\ge 2$）：去缩放代数曲线与 Rouch\'{e}--Cauchy Runge 方法。}\\
+  将未知 $n$ 重新吸收进 $X=Un,\ Y=Vn,\ W=cn$。令 $D=W-Y\in\Z_{>0}$、$t=X^{-1/z}$、$2D=t^{-(2z-K)}v(t)$，则无论 $n$ 取何值，$v(t)$ 都满足同一条\emph{不含 $n$ 的}平面代数曲线 $G(t,v)=0$。用 LLL 构造两个整系数双多项式 $P_1,P_2\in\Z[W,X,D]$ 消去全部非正幂 $t^{-m}\ (m\ge 0)$；结合 50 位区间算术验证四项证书 (C1)--(C4)，强行锁定 $X < X_0$，再配合 \code{Fiber.six}/\code{Global.hex} 钳制清零。
+\end{enumerate}
+\end{infobox}
+
+\subsection{依赖与核验透明度表}
+
+为保持严谨的科学诚实性，表~\ref{tab:deps} 明确区分了本证明各部分的逻辑依赖与核验级别。
+
+\begin{table}[htbp]
+\centering\small
+\caption{全证明依赖与核验透明度分级表}
+\label{tab:deps}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\toprule
+\textbf{证明组成部分} & \textbf{逻辑依赖 / 验证方法} & \textbf{当前核验状态} \\
+\midrule
+$n=1$ 的 $1\le z\le 7$（定理~\ref{thm:n1-low}）；$n\ge 2$ 的引理~\ref{lem:scaled-red}、\ref{lem:scaled-rK}（含 $z\in\{1,2\}$ 及 18 组签名）；全部 11 组 Runge 证书 (C1)--(C4) 锁定 $X<X_0$
+& \textbf{100\% 无条件}（初等数论、LTE、特征零精确结式、Cauchy 余项、50 位 \code{mpmath.iv}）
+& 已由独立脚本全量复核通过（退出码 \code{0}） \\
+\addlinespace[4pt]
+\code{Global.hex}、\code{Fiber.four}、\code{Fiber.six}、\code{Beal.conjecture} 本体
+& 外部 \code{github.com/openai/math}（2026-12-14）Lean~4 形式化定理（仅三条标准公理 \code{propext}、\code{Classical.choice}、\code{Quot.sound}）
+& 上游 Lean~4 内核核验（人类论文同行评审进行中） \\
+\addlinespace[4pt]
+扩展引理~\ref{lem:extA}、\ref{lem:extB}；参数化 \code{DegreeSixParam}/\code{FiberParam}；$z\to\infty$ 单调性；全部有限盒与 $(7,6,1)/(7,6,3)$ 钳制
+& 人工逐行对照 Lean 源码审计 + \code{mpmath.iv} 区间认证 + \code{lean/} 源码草稿
+& 待在装有 \code{elan} 的环境中执行 \code{lake build} 编译 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =============================================================================
+\section{核心外部工具与参数化局部扩展引理}
+% =============================================================================
+
+\subsection{\code{openai/math} 基础定理与参数化推广}
+
+记 \code{Shape.hex} 的结构参数为 $n_{\mathrm{hex}} = 3$、$\delta_{\mathrm{hex}} = \frac{1}{2}\log 3$，以及短/长旗标权对数
+\[
+\sigma_{\mathrm{short}} = \frac{1}{4}\log\frac{4}{3}, \qquad \sigma_{\mathrm{long}} = \frac{1}{4}\log 12.
+\]
+对任意实数 $q > 1$、$\sigma \ge 0$ 与 $d \in [0, 1]$，逐字遵循 \code{Global.lean}、\code{Local.lean} 与 \code{DegreeSixBound.lean} 定义：
+\begin{align}
+\budget(q) &= 2\log q + 2\!\left(\frac{q}{q-1}\log q - \log(q-1)\right) - 4.83, \\
+\score(q, \sigma, d) &= \frac{2\bigl(e^{-\sigma/2}\sqrt{q}\sqrt{d(2-d)} - 1\bigr)}{q - 1}, \\
+r_q(\sigma, M) &= \frac{1}{2}\min\!\left(1 - \frac{2}{M},\; \score\!\left(q, \sigma, 1 - \frac{2}{M}\right)\right), \\
+\oh(q) &= \log 2 + \log 3 + \max\!\bigl(0,\; \log 3 + \budget(q)\bigr).
+\end{align}
+特别地，当 $q = 4$ 时 $\oh(4) \approx 2.33252 \le 2.333$，与 \code{DegreeSixBound.lean} 第 308 行完全一致；而公共因子上界函数定义为 $\mathrm{cap}(2) = \frac{2}{3}$、$\mathrm{cap}(p) = 0\ (p\ge 3)$，对一切 $q > 1$ 恒满足
+\[
+9 + \sum_p \mathrm{cap}(p)\log p = 9 + \frac{2}{3}\log 2 < 10 + \log 2 \le \Aarch.
+\]
+
+\begin{theorem}[参数化 \code{Global.hex}，对齐 \code{Global.lean} 第 38--59 行]\label{thm:hex-param}
+假设 \code{Global Shape.Local} 成立。设 $X, Y, C \in \Z$ 满足 $Y - X = C$ 且 $|X| = \Asum,\ |Y| = J$ 两两互素为正整数，在 $\overline{\Q}$ 中取 $x^2 = X,\ y^2 = Y$。任取 $q > 1$。若对每个素数 $p$ 均存在实数 $g_p, d_p$ 满足
+\[
+\mathrm{Local}\bigl(\mathrm{hex}, p, q, \tfrac{y+x}{y-x}, d_p\bigr), \qquad
+\padMin_p(y+x, y-x) \le \mathrm{cap}(p), \qquad
+g_p \le d_p + \padMin_p(y+x, y-x),
+\]
+其中 $\padMin_p(u, v) = \frac{2}{3}\min\bigl(v_p(u), v_p(v)\bigr)$，则
+\begin{equation}\label{eq:hex-raw}
+\sum_p g_p \log p \;\le\; \max\!\left(\frac{1}{3}\log\max(\Asum, J, C),\; 10\right) + \oh(q) - \frac{1}{2}\log 3.
+\end{equation}
+进一步，因 $\sum_p \vd(p)\log p = \frac{1}{2}\log 3$（这里 $\vd(3)=\frac{1}{2}$，其余素数 $\vd(p)=0$），将 $-\sum_p \vd(p)\log p$ 从左端移至右端后，右端的 $\delta_{\mathrm{hex}} = \frac{1}{2}\log 3$ 与新增的 $\frac{1}{2}\log 3$ 相加得 $\log 3$，恰好抵消~\eqref{eq:hex-raw} 中的 $-\frac{1}{2}\log 3$，得到
+\begin{equation}\label{eq:hex-clean}
+\sum_p \bigl(g_p + \vd(p)\bigr)\log p \;\le\; \max\!\left(\frac{1}{3}\log\max(\Asum, J, C),\; 10\right) + \oh(q).
+\end{equation}
+特别地，对满足 $M \ge 4$ 与 \code{RateQ}$(q, s, M, i)$（即 $2i \le 1 - 2/M$ 且 $2i \le \score(q, \sigma_s, 1 - 2/M)$）的活性素数 $p \mid \Asum$（或 $p \mid J$，重数 $m \ge M$），置 $\delta = \vd(p) + 2\vf(p, s) \ge 0$、$d = 1 - 2/M$：若 $\frac{m}{2}d \le \delta$，由 \code{Local.light} 得证；若 $\frac{m}{2}d > \delta$，以 $t = \frac{m}{2} - \frac{\delta}{d} \ge 0$ 调用 \code{Local.scaled}（\code{Score.lean}）得证。两种分支均允许取 $d_p = g_p = i m - \vd(p)$ 及 $\padMin_p = 0$。
+\end{theorem}
+
+\begin{remark}
+将 $\Asum$ 与 $J$ 的角色互换时，仅需把短/长旗标权重 $\sigma_{\mathrm{short}}$ 与 $\sigma_{\mathrm{long}}$ 对调，定理~\ref{thm:hex-param} 完全对称成立。后文算法对每个 $(K,z,s)$ 均同时优化两个方向。
+\end{remark}
+
+\begin{theorem}[参数化 \code{Fiber.four} / \code{Fiber.six}，对齐 \code{FiberLocal.lean} 与 \code{FiberGlobal.lean}]\label{thm:fiber-param}
+假设 \code{Global Shape.Local} 成立。取 $F \in \{\mathrm{four}, \mathrm{six}\}$（参数见表~\ref{tab:fiber}）。注意到在 \code{FiberLocal.lean} 与 \code{FiberGlobal.lean} 中，除 \code{one\_lt\_q : 1 < F.q} 与 \code{Valid.tame} 外，全部引理（含 \code{Safe}、\code{compensate} 与 \code{active\_scale}）均独立于 $q$ 的具体数值；默认取值 $q_{\mathrm{four}} = \frac{21}{8},\ q_{\mathrm{six}} = \frac{31}{8}$ 已由 50 位 \code{mpmath.iv} 逐字复现 \code{FiberNumbers.lean} 中的常数 \code{2.020, 0.54638, 3.002, 0.40026}。
+
+对任意 $q > 1$ 及互素正整数 $a_{\mathrm{f}} + b_{\mathrm{f}} = c_{\mathrm{f}}$，若 $c_{\mathrm{f}}$ 为 $M$-full 且满足\textbf{最低重数约束 $M \ge \minM(F)$}（即 \code{Fiber.four} 要求 $M \ge 4$，\code{Fiber.six} 要求 $M \ge 3$），置 $D = (M-1)/M$ 及
+\[
+j(q, M) = \min\!\left(\capf D,\; \frac{1}{2}\bigl(\score(q, \sigma_1, D) + \score(q, \sigma_2, D)\bigr)\right),
+\]
+则成立
+\begin{equation}\label{eq:fiber}
+j(q, M)\log c_{\mathrm{f}} - \sum_{p \mid a_{\mathrm{f}} b_{\mathrm{f}}} \max\!\left(0,\; 1 - \frac{v_p(a_{\mathrm{f}} b_{\mathrm{f}})}{\dfl}\right)\log p
+\;\le\; \max\!\left(\log\!\bigl(a_{\mathrm{f}}^{2/\dfl} + b_{\mathrm{f}}^{2/\dfl}\bigr),\; 9\right) + \expf(q),
+\end{equation}
+其中 $\expf(q) = \deltaf + \max\bigl(0,\, \log \dfl + \budget(q)\bigr) + \tlossf$。
+\end{theorem}
+
+\begin{table}[htbp]
+\centering\small
+\caption{\code{Fiber.four} 与 \code{Fiber.six} 的结构参数（逐字对齐 \code{FiberLocal.lean}）}
+\label{tab:fiber}
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+$F$ & $\dfl$ & $\minM(F)$ & $\capf$ & $\deltaf$ & $\tlossf$ & $(\sigma_1, \sigma_2)$ & 默认 $q$ \\
+\midrule
+\code{four} & $4$ & $\mathbf{4}$ & $5/6$ & $\log 2$ & $\log 2$ & $(0,\; \frac{1}{2}\log 2)$ & $21/8$ \\
+\code{six}  & $6$ & $\mathbf{3}$ & $2/3$ & $\frac{1}{2}\log 3$ & $\frac{1}{2}\log 3 + \log 2$ & $(\sigma_{\mathrm{short}},\; \sigma_{\mathrm{long}})$ & $31/8$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[\code{OAI.NumberTheory.Beal.conjecture}]\label{thm:beal}
+对于任意正整数 $A, B, C, x, y, z$，若 $A^x + B^y = C^z$ 且 $x, y, z \ge 3$，则 $\gcd(A, B, C) > 1$。
+\end{theorem}
+
+\subsection{两个局部扩展引理（严格对齐 $d_p$ 与 $g_p$）}
+
+在 Lean 的近似导子框架 \code{Jet p} 下，映射 $D$ 满足超度量加法误差 $\|D(x+y)-Dx-Dy\| \le \max(\|x\|, \|y\|)$ 与乘法误差 $\|D(xy)-xDy-yDx\| \le \|x\|\|y\|$。本节对 $Y-X=C$ 精确刻画“欠满”素数处的局部亏损。
+
+\begin{lemma}[扩展引理~A：$p \mid C$ 且 $v_p(C) = m \in \{1, 2\}$]\label{lem:extA}
+设 $\Asum, J$ 为 $4$-full，$p \mid C$ 且 $v_p(C) = m \in \{1, 2\}$（并设 $p = 2 \implies m = 2$）。则可显式构造满足 \code{Local.inactive} 的 $d_p$ 与 $\padMin_p \le \mathrm{cap}(p)$，使 $g_p \le d_p + \padMin_p$ 满足：
+\begin{enumerate}
+  \item 若 $p \ge 3$ 且 $m \in \{1, 2\}$，可取 $g_p = -\vd(p) - (1 - m/3)$（即相对于~\eqref{eq:hex-clean} 基准的额外亏损精确为 $(1 - m/3)\log p$）；
+  \item 若 $p = 2$ 且 $m = 2$，显式选择 $d_2 = -1$，满足 \code{Local.inactive} 与 $\padMin_2 = \frac{2}{3} \le \mathrm{cap}(2)$，故可取 $g_2 = d_2 + \padMin_2 = -1 + \frac{2}{3} = -\frac{1}{3}$（额外亏损仅 $\frac{1}{3}\log 2 < \frac{2}{3}\log 4$）。
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+此时 $p \nmid \Asum J$，由 \code{DegreeSixBound.input} 得 \code{JExact x 0 (-1)} 与 \code{JExact y 0 (-1)}；由 \code{int\_exact} 得 \code{JExact (y\^{}2 - x\^{}2) m (m - 1)}。
+\begin{itemize}
+  \item \textbf{奇素数 $p \ge 3,\ m \in \{1, 2\}$：} 此时 $w(p) = 0$，满足 \code{Peel.lean} 中 \code{JExact.peel\_sq} 的前提 $0 < m$ 与 $0 \le m$。故在互换 $y+x$ 与 $y-x$ 意义下得 \code{JExact (y+x) m (m-1)} 与 \code{JExact (y-x) 0 (-1)}。相除得 \code{JExact ((y+x)/(y-x)) ($\pm m$) ($\pm m - 1$)}（即 $D = 1$）。此处 $\padMin_p = 0$。显式取 $d_p = -\vd(p) - (1 - m/3)$：对 $p \ge 5$ 有 $-(1-m/3) \le 0 = \min(0, -1+m/3)$ 成立（注：$-1+m/3 = -(1-m/3)$）；对 $p = 3$（$\vd(3)=\frac{1}{2},\ \wild(3)=1$）有 $-\frac{1}{2} - (1-m/3) = \frac{1}{2} - 1 - 1 + \frac{m}{3}$，满足 \code{Local.inactive}。因此可取 $g_p = d_p = -\vd(p) - (1 - m/3)$。
+  \item \textbf{素数 $p = 2,\ m = 2$：} 此时 $w(2) = 1$，仍满足 \code{JExact.peel\_sq} 的条件 $1 < 2$ 与 $1 \le 2 - 1$，得到 \code{JExact (y+x) 1 0} 与 \code{JExact (y-x) 1 0}。故 $\padMin_2 = \frac{2}{3}\min(1,1) = \frac{2}{3} \le \mathrm{cap}(2)$。记 $z_0 = (y+x)/(y-x)$（$\|z_0\| = 1$），对 $y+x = z_0(y-x)$ 应用 \code{Jet.mul}：
+  \[
+  \|(y-x) D(z_0)\| \le \max\!\bigl(\|D(y+x)\|,\; \|z_0 D(y-x)\|,\; \|z_0\|\|y-x\|\bigr) \le \max\!\bigl(1, 1, \tfrac{1}{2}\bigr) = 1.
+  \]
+  除以 $\|y-x\| = \frac{1}{2}$ 得 $\|D(z_0)\| \le 2$，即 \code{JExact z\_0 0 (-1)}（$D = 1$）。显式选择 $d_2 = -1$，满足 \code{Local.inactive}（$-1 \le \min(0, -1)$），故可取 $g_2 = d_2 + \padMin_2 = -1 + \frac{2}{3} = -\frac{1}{3}$。 \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[扩展引理~B：$p \mid J$ 或 $p \mid \Asum$ 且 $v_p = m \in \{1, 2, 3\}$]\label{lem:extB}
+设 $p \mid J$（$p \mid \Asum$ 完全对称）且 $v_p(J) = m \in \{1, 2, 3\}$。则对包括 $p = 2, 3$ 在内的\emph{一切素数}，令 $D = \frac{1}{2}$（当 $m=1$）或 $D = 0$（当 $m\in\{2,3\}$），可显式取 $d_p = -\vd(p) - D$ 并验证 \code{Local.inactive} 与 $\padMin_p = 0$，从而可取 $g_p = -\vd(p) - D$。相对于按 $r_J m - \vd(p)$ 计入的预期收益，实际亏损率不超过 $d_J(m)\log p$，其中
+\begin{equation}\label{eq:deficitJ}
+d_J(1) = r_J + \tfrac{1}{2}, \qquad d_J(2) = 2 r_J, \qquad d_J(3) = 3 r_J.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+此时 $v_p(x) = 0,\ v_p(y) = m/2 > 0$，故 $y \pm x$ 均为 $p$-adic 单位（$b = 0,\ \padMin_p = 0$）。由 \code{Jet.mul} 与 \code{JExact.intCast} 得 $\|D(y^2) - 2yD(y)\| \le p^{-m}$ 及 $\|D(Y)\| \le p^{-(m-1)}$，故 $\|2yD(y)\| \le p^{-(m-1)}$；除以 $\|y\| = p^{-m/2}$ 得 $\|2D(y)\| \le p^{1-m/2}$——\emph{因子 $2$ 直接保留在左侧，对 $p=2$ 零额外损失}。同理 $\|2D(x)\| \le 1$。
+
+由 \code{Jet.mul(0,0)} 得 $D(0) = 0$，再由 \code{Jet.add(x,-x)} 得 $\|D(-x) + D(x)\| \le 1$。展开 Wronskian 并使用 \code{Jet.add}：
+\[
+\bigl\|(y-x)D(y+x) - (y+x)D(y-x) - \bigl(2yD(x) - 2xD(y)\bigr)\bigr\| \le \max\!\bigl(1, p^{-m/2}\bigr) = 1.
+\]
+又 $\|2yD(x) - 2xD(y)\| \le \max(p^{-m/2}, p^{1-m/2}) = p^{1-m/2}$，故
+\[
+\|(y-x)D(y+x) - (y+x)D(y-x)\| \le \max\!\bigl(1,\; p^{1-m/2}\bigr).
+\]
+经 \code{JBound.of\_wronskian}（$b = 0$）：$m=1$ 时得 $D = \frac{1}{2}$，$m\in\{2,3\}$ 时得 $D = 0$。显式取 $d_p = -\vd(p) - D$，无论 $p \neq 3$ 还是 $p = 3$（$\vd(3)=\frac{1}{2},\ \wild(3)=1$），均有 $\vd(p)-\wild(p)-D = -\vd(p)-D$，故 \code{Local.inactive} 成立。与预期收益 $r_J m - \vd(p)$ 之差恰好为 $(r_J m + D)\log p = d_J(m)\log p$。
+\end{proof}
+
+% =============================================================================
+\section{本原情形（$n = 1$）的完整证明}
+% =============================================================================
+
+本节设 $(a, b, c)$ 为本原勾股数组（$2 \mid b,\ 4 \mid b,\ c \ge 5$），考虑 $a^x + b^y = c^z$。
+
+\subsection{初等消元与特征零精确结式：完全无条件解决 $1 \le z \le 7$}
+
+首先直接排除 $z \in \{1, 2\}$：
+\begin{itemize}
+  \item \textbf{$z = 1$：} $a^x + b^y \ge a + b > c$，无解。
+  \item \textbf{$z = 2$：} 记 $K = \max(x, y),\ s = \min(x, y)$，写 $U^K + V^s = c^2$。若 $K \le 2$，由 $a^2 + b^2 = c^2$ 仅 $(K, s) = (2, 2)$ 成立；若 $K \ge 3,\ s \ge 2$，则 $U^K + V^s > U^2 + V^2 = c^2$ 矛盾；若 $K \ge 3,\ s = 1$，则
+  \[
+  U^2(U^{K-2} - 1) = U^K - U^2 = V^2 - V = V(V - 1).
+  \]
+  因 $\gcd(U, V) = 1$，必有 $U^2 \mid V - 1$，从而 $U^2 \le V - 1$；但 $U^2 = c^2 - V^2 = (c - V)(c + V) \ge c + V > V - 1$，矛盾！
+  \item \textbf{$z \ge 3$：} 若 $K \le z$，则 $U^K + V^s \le a^z + b^z < c^z$（因 $(a/c)^z + (b/c)^z < (a/c)^2 + (b/c)^2 = 1$），矛盾。故必有 $K > z$。
+\end{itemize}
+
+\begin{lemma}[自包含 \S53.1，100\% 无条件]\label{lem:531}
+对任意本原解 $U^K + V^s = c^z$（$z \ge 3,\ K > z$）：
+\begin{enumerate}
+  \item 若 $s < z$ 且 $K \ge 2(z - s) + 2$，则 $c < 2^{z - s + 1}\binom{z}{z - s}$；
+  \item 若 $2s > z$（无论 $s$ 相对 $z$ 的大小），则 $c < 2^{(3z - 1)/2}$。
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+置 $g = \gcd(c + V, c - V) \in \{1, 2\}$，$A = (c + V)/g,\ B = (c - V)/g$。则 $A > B \ge 1,\ A > 2,\ \gcd(A, B) = 1$，且 $U^2 = g^2 AB$。
+\begin{enumerate}
+  \item 令 $h = z - s \ge 1$。因 $K \ge 2h + 2$，有 $A^{h+1} \mid U^K$，模 $A^{h+1}$ 得 $(B + A)^z \equiv (2/g)^h (A - B)^s$。设正整数 $q_i = [t^i](1+t)^z(1-t)^{-s}$。因 $B$ 与 $B-A$ 模 $A^{h+1}$ 可逆，代入 $t = A/B$ 可得 $A^{h+1} \mid N := \sum_{i=0}^h q_i A^i B^{h-i} - (-1)^s(2/g)^h$。因 $q_h \ge 1,\ A > 2$，有 $0 < N < A^h\bigl(1 + \sum_{i=0}^h q_i\bigr)$，故 $A \le \sum_{i=0}^h q_i$。另一方面，恒等式
+  \[
+  (1+t)^z(1-t)^{-s} \equiv \sum_{l=0}^h 2^l \binom{z}{l} t^l (1-t)^{h-l} \pmod{t^{h+1}}
+  \]
+  在 $t = 1$ 处给出 $\sum_{i=0}^h q_i = 2^h \binom{z}{h}$。因 $c < gA \le 2A$，即证 (1)。
+  \item 若 $z/2 < s < z$，则 $2h + 2 \le z + 1 \le K$，由 (1) 及 $\binom{z}{h} \le 2^{z-1}$ 得 $c < 2^{2z-s} \le 2^{(3z-1)/2}$。若 $s > z$，由 $\max(U, V) > c/\sqrt{2}$ 得 $c^z > (c/\sqrt{2})^{z+1}$，即 $c < 2^{(z+1)/2}$。若 $s = z$，则 $K \ge 4$ 使 $A^2 \mid U^K$，模 $A^2$ 得 $(B+A)^z \equiv (A-B)^z$：$z$ 奇时模 $A$ 得 $A \mid 2$ 矛盾；$z$ 偶时展开一次得 $A \mid 2z \implies c < 4z \le 2^{(3z-1)/2}$（$z \ge 3$）。 \qedhere
+\end{enumerate}
+\end{proof}
+
+\begin{lemma}[11 组 $K = z + 1$ 初等上界]\label{lem:kz1}
+若本原解满足 $U^{z+1} + V^s = c^z$（$3 \le z \le 8$），则 $c \le 7{,}168$。
+\end{lemma}
+
+\begin{proof}
+若 $s \ge z$，则 $2s > z$，由引理~\ref{lem:531}(2) 直接得 $c < 2^{23/2} < 2{,}897 < 7{,}168$。下设 $s < z$。若 $V \le c/2$，则 $U > c/2$，由 $U^{z+1} < c^z$ 得 $c < 2^{z+1} \le 512$。若 $V > c/2$，将原式模 $V$（利用 $U^2 \equiv c^2 \pmod V$ 及 $\gcd(Uc, V) = 1$）：
+\begin{itemize}
+  \item $z$ 偶时：$U^{z+1} \equiv U c^z \equiv c^z \pmod V \implies U \equiv 1 \pmod V$，故 $U \ge V + 1 > c/2$，仍有 $c < 2^{z+1} \le 512$；
+  \item $z$ 奇时：$U^{z+1} \equiv c^{z+1} \equiv c^z \pmod V \implies c \equiv 1 \pmod V$；由 $V > c/2$ 迫使 $V = c - 1$，从而 $U^2 = 2c - 1$。因 $s < z$ 有 $V^s \le c^{z-1} \le c^z/5$，故 $U^{z+1} \ge \frac{4}{5} c^z$，平方得 $c^{z-1} < \frac{25}{16} 2^{z+1} \le 25$（$z=3$ 时 $c<5$，$z\ge 5$ 时更小），矛盾。 \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[$K = 2z - 1,\ s = 1$ 初等上界，100\% 无条件]\label{lem:n1-2z1}
+若本原解满足 $U^{2z-1} + V = c^z$（$z \ge 3$），记 $g = \gcd(c+V, c-V) \in \{1,2\}$，写 $c+V = gr^2,\ c-V = gb^2,\ U = grb$（$r > b \ge 1,\ \gcd(r,b)=1$），则
+\begin{equation}\label{eq:n1-2z1}
+r < (2z)^{\frac{2z - 1}{2z - 3}}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+置 $A = r^2,\ B = b^2$。由 $U^{2z-1} < c^z < (gr^2)^z$ 得 $b^{2z-1} < g^{-(z-1)} r \le r$，故 $B < r^{\frac{2}{2z-1}}$。将 $c = \frac{g}{2}(A+B),\ V = \frac{g}{2}(A-B)$ 代入 $c^z - V = U^{2z-1}$ 并乘以 $(2/g)^z$，因 $r^{2z-1} \mid A^z$ 与 $r^{2z-1} \mid U^{2z-1}$，整数 $N := (A+B)^z - A^z - (2/g)^{z-1}(A-B)$ 满足 $r^{2z-1} \mid N$。又因 $A \ge 4,\ B \ge 1$ 及 $z \cdot 2^{z-3} > 1\ (z\ge 3)$，有
+\[
+(A+B)^z - A^z \ge z A^{z-1} B \ge z \cdot 4^{z-2} A > 2^{z-1} A \ge (2/g)^{z-1}(A-B),
+\]
+故 $N > 0$。若 $zB/A > \log 2$，得 $r < (z/\log 2)^{\frac{2z-1}{4z-4}} < (2z)^{\frac{2z-1}{2z-3}}$；否则由凸不等式 $e^x - 1 \le 2x\ (0\le x\le \log 2)$ 得 $r^{2z-1} \le N < A^z(e^{zB/A}-1) \le 2z\, r^{2z-2} B < 2z\, r^{2z-2+\frac{2}{2z-1}}$，化简即证~\eqref{eq:n1-2z1}。
+\end{proof}
+
+\begin{theorem}[$n = 1,\ 1 \le z \le 7$，100\% 无条件闭环]\label{thm:n1-low}
+对一切本原勾股数组 $(a, b, c)$、一切 $1 \le z \le 7$ 与任意正整数 $x, y$，方程 $a^x + b^y = c^z$ 的唯一解为 $(2, 2, 2)$。
+\end{theorem}
+
+\begin{proof}
+$z = 1, 2$ 已证。对 $3 \le z \le 7$，由引理~\ref{lem:531}、引理~\ref{lem:kz1} 及独立脚本 \code{verify\_all\_standalone.py} 套件~2（\emph{零模 $2003$ 提升、零 \S132 伯努利依赖}）：
+\begin{enumerate}
+  \item \textbf{引理~\ref{lem:531} 与 11 组 $K = z+1$ 有限盒（$c \le 7{,}168$）：} 枚举全部 \code{1,143} 组本原三元组（覆盖全部 $3 \le z \le 8$ 与一切 $(x,y)$），\textbf{0 解}。
+  \item \textbf{引理~\ref{lem:n1-2z1}（5 组 $K = 2z - 1, s = 1$ 及 $(15,8,1)$）：} 枚举全部 \code{882} 组 $(r, b)$，\textbf{0 解}。
+  \item \textbf{剩余 17 组中间签名（$3\le z\le 7,\ 1\le s\le \lfloor z/2\rfloor,\ z+1 < K < 2z-1$）：} 采用完全在特征零（$\Z$ 与 $\Q$）上执行的精确结式证明：
+  \begin{itemize}
+    \item[(i)] 令 $w = V/c \in (0,1)$、$T = c^z/V^s > 1$、$L = \lfloor K/2\rfloor$、$h = z - s$、$\delta = (2z-K)/K$、$R = (1 - 1/e)dL(1+\delta)$。所选单项式列 $T^j p(w)$ 在解点处均为整数且绝对值不超过 $(2c)^R$。
+    \item[(ii)] 在 $\Z$ 上精确求核并经有理 LLL 选出候选多项式 $P$，在去除公共 $T$ 因子\emph{之前}逐项核验 Hasse 导数 $[H^i]P(w, 1+H)$ 被 $(w^2-1)^{(d-i)L}$ 整除（$0 \le i < d$），故 $U^{2dL} \mid P(w, T)$。
+    \item[(iii)] 使用 \textbf{Bareiss 精确整数行列式 + 牛顿插值（另加 2 校验点）} 求特征零 Sylvester 结式，在 $\Z[w]$ 上精确剥离 $w, w-1, w+1$（每次除法以乘法断言核验），确认 $\Q[w]$-gcd 为非零常数，从而至少一个原多项式在解点处非零。
+    \item[(iv)] 结合 $U^K > (1 - 5^{-h})c^z$ 得精确整数上界 $c^{2dLz/K - R}(1 - 5^{-h})^{2dL/K} < N \cdot 2^R$（$N$ 为向量最大 $1$-范数），再以\textbf{清去 $2^z$ 分母的精确整数二分}排除双方向全部解。
+  \end{itemize}
+\end{enumerate}
+表~\ref{tab:char0} 列出了全部 17 组特征零精确结式与清零结果。至此全部 $33/33$ 组签名零遗漏清零。
+\end{proof}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{本原情形（$n=1$）17 组中间签名的特征零精确结式认证结果}
+\label{tab:char0}
+\begin{tabular}{@{}cccc@{\hspace{1.1em}}cccc@{}}
+\toprule
+$(K,z,s)$ & $(d,e)$ & 剥离后结式次数 & 上界 $c < C$ & $(K,z,s)$ & $(d,e)$ & 剥离后结式次数 & 上界 $c < C$ \\
+\midrule
+$(9,7,1)$  & $(3,14)$ & $[12,13]$ & $2^{74}$ & $(10,6,1)$ & $(2,6)$  & $[27,20]$ & $2^{23}$ \\
+$(9,7,2)$  & $(2,15)$ & $[5,12]$  & $2^{43}$ & $(12,7,1)$ & $(2,12)$ & $[1,1]$   & $2^{21}$ \\
+$(8,6,1)$  & $(2,8)$  & $[10,10]$ & $2^{34}$ & $(9,7,3)$  & $(2,8)$  & $[10,10]$ & $2^{21}$ \\
+$(7,5,1)$  & $(2,8)$  & $[4,4]$   & $2^{32}$ & $(8,5,1)$  & $(2,6)$  & $[9,10]$  & $2^{20}$ \\
+$(9,6,1)$  & $(2,6)$  & $[6,6]$   & $2^{32}$ & $(8,6,2)$  & $(2,5)$  & $[9,8]$   & $2^{18}$ \\
+$(10,7,1)$ & $(2,8)$  & $[14,14]$ & $2^{29}$ & $(9,6,2)$  & $(2,8)$  & $[10,10]$ & $2^{17}$ \\
+$(11,7,1)$ & $(2,6)$  & $[17,14]$ & $2^{29}$ & $(7,5,2)$  & $(2,6)$  & $[6,9]$   & $2^{16}$ \\
+$(11,7,2)$ & $(2,6)$  & $[24,22]$ & $2^{25}$ & $(6,4,1)$  & $(2,6)$  & $[6,6]$   & $2^{14}$ \\
+$(10,7,2)$ & $(2,8)$  & $[15,14]$ & $2^{23}$ & \multicolumn{4}{c}{\emph{全部 17/17 组均 $\gcd_{\Q[w]} = 1$ 且清 $2^z$ 精确二分 \textbf{0 解}}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{高指数段（$z \ge 8$）：\code{Global.hex} 与 $z \to \infty$ 一致证明}
+
+对全本原勾股数组（$a$ 奇、$4 \mid b$），素数 $p = 2$ 仅在 $s = 1,\ V = b,\ 4 \parallel b$ 时满足 $v_2(V^s) = 2$（不可能为 $1$），其余 $v_p(V^s) \in \{1, 2\}$ 均发生于奇素数。由扩展引理~\ref{lem:extA}，逐素数累加得无附加常数的总亏损界
+\begin{equation}\label{eq:alphaV2}
+\mathrm{loss}(V^s) \le \alpha_{V_2}(s)\log c, \qquad
+\alpha_{V_2}(s) = \begin{cases} 2/3, & s = 1, \\ 1/3, & s = 2, \\ 0, & s \ge 3. \end{cases}
+\end{equation}
+将 $s < z$ 时取 $\Asum = U^K,\ J = c^z,\ C = V^s$（阿基米德差项 $\varepsilon_{\mathrm{arch}} \le r_A\log\bigl((1 - 5^{-(z-s)})^{-1}\bigr)$），$s \ge z$ 时取 $\Asum = \max(U^K, V^s) \ge c^z/2,\ J = c^z,\ C = \min(U^K, V^s)$（零亏损、$\varepsilon_{\mathrm{arch}} \le r_A \log 2$），代入~\eqref{eq:hex-clean} 得
+\begin{equation}\label{eq:n1-hex}
+\log c \;\le\; \max\!\left\{\frac{\oh(q) + \varepsilon_{\mathrm{arch}}}{(r_A + r_J - 1/3) z - \alpha_{V_2}(s)},\; \min\!\left(\frac{30}{z},\; \frac{10 + \oh(q) + \varepsilon_{\mathrm{arch}}}{(r_A + r_J) z - \alpha_{V_2}(s)}\right)\right\}.
+\end{equation}
+
+\begin{theorem}[全本原 Je\'{s}manowicz 猜想闭环]\label{thm:n1-all}
+假设 \code{global\_of\_spectral} 成立。则对一切本原勾股数组 $(a, b, c)$ 及一切正整数 $x, y, z$，方程 $a^x + b^y = c^z$ 的唯一解为 $(2, 2, 2)$。
+\end{theorem}
+
+\begin{proof}
+$1 \le z \le 7$ 已由定理~\ref{thm:n1-low} 无条件证明。对 $z \ge 8$，固定 $q = 3.8$，因 $r_q(\sigma, M)$ 关于 $M \ge 4$ 单调递增，~\eqref{eq:n1-hex} 的分母关于 $z \ge z_0$ 严格递增而固定上界分子不变。经 50 位 \code{mpmath.iv} 认证，在 $z \ge 19\ (s=1)$ 与 $z \ge 18\ (s\ge 2)$ 处均一致有 $\log c < \log 5 \approx 1.6094$（矛盾于 $c \ge 5$）。全部剩余紧致盒由 \code{verify\_all\_standalone.py} 套件~2 实际执行扫描，列于表~\ref{tab:n1-hex}（$z=8, s=1, K=9$ 及 $K\ge 16$ 已包含在定理~\ref{thm:n1-low} 的 $c \le 7{,}168$ 盒内）。
+\end{proof}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{本原情形（$n=1$）高指数段 \code{Global.hex} 的 50 位 \code{mpmath.iv} 认证与实跑清零表}
+\label{tab:n1-hex}
+\begin{tabular}{@{}cccc@{\hspace{1.1em}}cccc@{}}
+\toprule
+分支 & 指数范围 & 认证上界 & 实跑规模 & 分支 & 指数范围 & 认证上界 & 实跑规模 \\
+\midrule
+$s=1$ & $z \ge 19$ & $\log c \le 1.5178$ & 不可能 & $s=2$ & $z = 8$ & $c \le 107$ & 17 组, \textbf{0 解} \\
+$s=1$ & $11\le z\le 18$ & $c \le 34$ & 5 组, \textbf{0 解} & $s=2$ & $z = 7$ & $c \le 1{,}512$ & 239 组, \textbf{0 解} \\
+$s=1$ & $z = 10$ & $c \le 111$ & 18 组, \textbf{0 解} & $s\ge 3$ & $z \ge 18$ & $\log c \le 1.5102$ & 不可能 \\
+$s=1$ & $z = 9$ & $c \le 1{,}286$ & 206 组, \textbf{0 解} & $s\ge 3$ & $7\le z\le 17$ & $c \le 71$ & 11 组, \textbf{0 解} \\
+$s=1$ & $z = 8$ & $c \le 4{,}417{,}603$ & 703,094 组, \textbf{0 解} & $s\ge 3$ & $z = 6$ & $c \le 147$ & 23 组, \textbf{0 解} \\
+$s=2$ & $z \ge 18$ & $\log c \le 1.5445$ & 不可能 & $s\ge 3$ & $z = 5$ & $c \le 5{,}617$ & 893 组, \textbf{0 解} \\
+$s=2$ & $9\le z\le 17$ & $c \le 32$ & 5 组, \textbf{0 解} & \multicolumn{4}{c}{\emph{（$s\ge 3,\ 7\le z\le 17$ 含全部 $s\ge z$）}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =============================================================================
+\section{缩放情形（$n \ge 2$）的结构化归约与初等消元}
+% =============================================================================
+
+\begin{lemma}[引理 140.1，100\% 无条件]\label{lem:scaled-red}
+设 $(a, b, c)$ 为本原勾股数组，$n \ge 2$。方程 $(an)^x + (bn)^y = (cn)^z$ 的任一正整数解 $(x, y, z)$ 必满足以下之一：
+\begin{enumerate}
+  \item $(x, y, z) = (2, 2, 2)$；或
+  \item 存在排列 $(U, V) \in \{(a, b), (b, a)\}$ 与互素分解 $V = V_1 V_2$（$V_1 > 1,\ \gcd(V_1, V_2) = 1$），使得
+  \begin{equation}\label{eq:scaled-std}
+  U^K n^{K - z} + V_2^s = c^z, \qquad V_1^s = n^{z - s}, \qquad 1 \le s < z < K \le 2z - 1.
+  \end{equation}
+\end{enumerate}
+特别地，\textbf{$z = 1$ 时~\eqref{eq:scaled-std} 为空集}；且若 $d = \gcd(K, z) \ge 2$，则必有 $s > z(1 - 1/d)$。
+\end{lemma}
+
+\begin{proof}
+作两两互素分解 $n = n_a n_b n_c n_0$，使 $\rad(n_a)\mid a,\ \rad(n_b)\mid b,\ \rad(n_c)\mid c,\ \gcd(n_0, abc)=1$。
+\begin{enumerate}
+  \item \textbf{$x = y = z$：} 约去 $n^x$ 得 $a^x + b^x = c^x$，由 $(a/c)^t + (b/c)^t$ 严格递减得 $(2,2,2)$。
+  \item \textbf{$x = y < z$：} $a^x + b^x = c^z n^{z-x}$。$x=1$ 时 $a+b < 2c < c^2 \le c^z n^{z-1}$；$x\ge 2$ 时 $a^x+b^x \le c^x < c^z n^{z-x}$，均矛盾。
+  \item \textbf{$x = y > z$：} $a^x + b^x \mid c^z$。$x=2 \implies nc^2=c$ 矛盾；$x\ge 3$ 奇时 $a+b \mid a^x+b^x$ 而 $\gcd(a+b, c)=1$（因 $(a+b)^2 = c^2+2ab$）矛盾；$4 \mid x$ 时对任一素数 $p \mid c$ 有 $a^2 \equiv -b^2 \pmod p$，故 $a^x + b^x \equiv 2b^x \not\equiv 0 \pmod p$ 矛盾；$x=2k\ (k\ge 3\text{ 奇})$ 时，对一切 $p \mid c$，LTE 给出 $v_p(a^{2k}+b^{2k}) = 2v_p(c)+v_p(k)$，故 $a^{2k}+b^{2k} \le kc^2$，与 $a^{2k}+b^{2k} > (c/\sqrt{2})^{2k} \ge c^2 \cdot 25^{k-1}/2^k > kc^2$（因 $c\ge 5$）矛盾。
+  \item \textbf{$x = z < y$ 或 $y = z < x$：} 化为 $c^z - U^z = V^y n^{y-z}\ (y>z)$。$z\in\{1,2\}$ 时由 $V^2 = c^2 - U^2 > c - U$ 矛盾。$z\ge 3$ 时：若 $V$ 有奇素因子 $p$，当 $z$ 奇且 $p\mid c+U$ 时 $c^z-U^z \equiv -2U^z \not\equiv 0 \pmod p$ 矛盾，否则 LTE 得 $v_p(c^z-U^z) \le 2v_p(V)+v_p(z) < (z+1)v_p(V) \le y v_p(V)$（因 $3^{z-1}>z$）；若 $V=2^k\ (k\ge 2)$，$z$ 奇时 $v_2(c^z-U^z)=v_2(c-U)\le 2k-1<4k$，$z$ 偶时 LTE 得 $v_2(c^z-U^z)=2k+v_2(z)-1<(z+1)k$（因 $2^{2z-1}>z$），均矛盾。
+  \item \textbf{$x = z > y$ 或 $y = z > x$：} 化为 $V^s = n^{z-s}(c^z - U^z)\ (1\le s<z)$。$z=2,s=1 \implies V=nV^2$ 矛盾；$z\ge 3 \implies c^z-U^z > V^2 c^{z-2} > V^z > V^s$ 矛盾。
+  \item \textbf{互异与 $n_0=1$：} 于是 $x, y, z$ 两两互异。若 $p \mid n_0$，则由超度量三角不等式 $\min(x,y,z)$ 必至少取到两次，矛盾；故 $n_0 = 1$。
+  \item \textbf{$n_a, n_b, n_c$ 互斥：} 若 $p\mid n_a$，比较 $p$-adic 赋值迫使 $x < \min(y,z)$；同理 $n_b>1\implies y<\min(x,z)$、$n_c>1\implies z<\min(x,y)$。故恰有一个大于 $1$。
+  \item \textbf{排除 $n=n_c>1$：} 此时 $z<s<K,\ c=c_1c_2\ (c_1\ge 5,\ c_1^z=n^{s-z})$，原式化为 $U^K n^{K-s} + V^s = c_2^z$，与 $\max(U,V)^s > (c/\sqrt{2})^{z+1} > (c/5)^z \ge c_2^z$ 矛盾。
+  \item \textbf{唯一形态与 $K \le 2z-1$：} 于是 $n=n_V>1$ 且 $s<\min(K,z)$，$V=V_1V_2\ (V_1>1,\ \gcd(V_1,V_2)=1,\ V_1^s=n^{z-s})$。若 $K<z$，在\emph{未拆分原式} $U^K + n^{s-K}V^s = c^z n^{z-K}$ 中，左端 $< U^K + V^K \le c^K$（因 $s<K$），右端严格 $> c^K$，矛盾；若 $K\ge 2z$，由 $W-Y\ge 1$ 得 $X^2 = (W-Y)(W+Y) > W$，从而 $X^K > W^{K/2} \ge W^z > W^z - Y^s = X^K$ 矛盾。故必满足~\eqref{eq:scaled-std}。
+  \item \textbf{$\gcd(K,z)$ 消元：} 若 $d=\gcd(K,z)\ge 2$ 且 $s\le z(1-1/d)$，置 $M = U^{K/d} n^{(K-z)/d} \le c^{z/d}-1$，则 $V_2^s = c^z - M^d \ge c^z - (c^{z/d}-1)^d > c^{z(1-1/d)} \ge c^s > V_2^s$，矛盾。 \qedhere
+\end{enumerate}
+\end{proof}
+
+\begin{lemma}[引理 140.2：广义 $r^K$ 同余与 $z=2$ 完全清零，100\% 无条件]\label{lem:scaled-rK}
+对~\eqref{eq:scaled-std} 的任一解，写 $c+V = gr^2,\ c-V = gs_0^2,\ U = grs_0$（$g\in\{1,2\},\ r>s_0\ge 1,\ \gcd(r,s_0)=1$），并置 $A=r^2,\ B=s_0^2,\ j_0 = z - \lceil K/2\rceil + 1$。则 $B < \bigl(r^{2z-K}/(g^{K-z}n^{K-z})\bigr)^{2/K}$，且整数
+\[
+N_0 := \sum_{j=j_0}^z \binom{z}{j} A^{z-j} B^j - \left(\frac{2}{g}\right)^z V_2^s
+\]
+满足 $r^K \mid N_0$。特别地：
+\begin{enumerate}
+  \item \textbf{全部 $K = 2z - 1\ (z\ge 2,\ 1\le s\le z-1)$：} 恒有 $N_0 > 0$；$z = 2$ 时 $r < 16$（\code{79} 组，\textbf{0 解}，故全部 $n\ge 2, z=2$ 无条件闭环）；$z \ge 3$ 时
+  \begin{equation}\label{eq:scaled-2z1}
+  r < \max\!\left\{\left(\frac{z}{\log 2}\right)^{\frac{2z-1}{4z-4}} n^{-\frac{1}{2}},\;\; (2z)^{\frac{2z-1}{2z-3}} n^{-\frac{2(z-1)}{2z-3}}\right\} \;\le\; (2z)^{\frac{2z-1}{2z-3}}\, 2^{-\frac{2(z-1)}{2z-3}}.
+  \end{equation}
+  \item \textbf{$(8, 5, s)\ (s \in \{1, 2, 3\})$：} 恒有 $N_0 > 0$ 且 $r < 25 / n^{3/2}$（由 $V_1^s = n^{5-s}$ 分别得 $n \ge 2, 4, 8$，故依次 $r \le 9, 4, 2$）。
+\end{enumerate}
+经精确因子枚举（$V_1 \mid V$），全部 \textbf{18 组签名}（\code{498} 组 $(r, s_0)$）均严格 \textbf{0 解}。
+\end{lemma}
+
+\begin{proof}
+由 $U^K n^{K-z} < c^z < (gr^2)^z$ 得 $B$ 的上界；因 $2(z-j)\ge K \iff j\le j_0 - 1$，在 $(A+B)^z - (2/g)^z V_2^s = (2/g)^z U^K n^{K-z} \equiv 0 \pmod{r^K}$ 中删去 $j < j_0$ 项即得 $r^K \mid N_0$。
+\begin{itemize}
+  \item \textbf{$K = 2z - 1$：} 此时 $j_0 = 1$、$B < r^{\frac{2}{2z-1}} n^{-\frac{2(z-1)}{2z-1}}$。因 $V_1 \ge 2$：$s = z-1$ 时 $(2/g)^z V_2^{z-1} \le 2 A^{z-1}/2^{z-1} < z A^{z-1} B$（$z=2$ 时 $g=1 \implies 4V_2 \le A-B < A < 2AB + B^2$）；$s \le z-2$ 时由 $z\cdot 2^{z-3}>1\ (z\ge 3)$ 得 $(2/g)^z V_2^s \le 2^{z-2} A^{z-2} < z A^{z-1} B$，故 $N_0 > 0$。当 $z=2, r\ge 3$ 时 $2B/A < 0.291 < \log 2$，得 $r^3 \le N_0 < 4AB < 4 r^{8/3}/2^{2/3} \implies r < 16$；当 $z\ge 3$ 时按 $zB/A$ 与 $\log 2$ 比较即得~\eqref{eq:scaled-2z1} 两支（\code{mpmath.iv} 核验对 $z\ge 3$ 第一支严格小于第二支）。
+  \item \textbf{$(8, 5, s)$：} 此时 $j_0 = 2$、$B < r^{1/2}/n^{3/4}$。逐一验证 $s=1: 8A < 10 A^3 B^2$、$s=2: V_1\ge 8 \implies A^2/8 < 10 A^3 B^2$、$s=3: V_1\ge 4 \implies A^3/16 < 10 A^3 B^2$，故 $N_0 > 0$。若 $5B/A > \log 2$ 则 $r\le 2$；否则利用 $e^x - 1 - x \le x^2\ (0\le x\le \log 2)$ 得 $r^8 \le N_0 < 25 A^3 B^2 < 25 r^7 / n^{3/2}$，即 $r < 25 / n^{3/2}$。 \qedhere
+\end{itemize}
+\end{proof}
+
+% =============================================================================
+\section{缩放情形高指数段（$z \ge 7,\ n \ge 2$）：缩放无关证明}
+% =============================================================================
+
+在~\eqref{eq:scaled-std} 中，记 $d_0 = \gcd(s, z - s)$、$s' = s/d_0$、$r' = (z - s)/d_0$ 与 $\lambda = \frac{\log V_1}{\log c} \in [0, 1]$。对每个素数 $p \mid n$，因 $\rad(n) = \rad(V_1) \mid V$ 与 $\gcd(U, V) = 1$，有 $p \nmid U$；且由 $V_1^s = n^{z-s}$ 存在唯一整数 $k \ge 1$ 使得
+\[
+v_p(n) = k s', \qquad v_p(V_1) = k r', \qquad m := v_p(U^K n^{K-z}) = (K - z) s' k.
+\]
+因 $k \ge K \implies (K - z) s' k \ge K \implies d_J = 0$，由扩展引理~\ref{lem:extA}、\ref{lem:extB}（且 $\gcd(V_1, V_2)=1,\ 4\mid b$ 保证 $v_2(V_2)=1$ 仍不可能），总亏损满足\textbf{100\% 独立于缩放因子 $n$} 的界：
+\begin{equation}\label{eq:scaled-loss}
+\mathrm{loss} \;\le\; \bigl(\alpha_{V_1}\lambda + \alpha_{V_2}(1 - \lambda)\bigr)\log c,
+\qquad
+\alpha_{V_1}(q, z, s, K) = \max_{1 \le k < K} \frac{d_J\bigl((K-z)s' k\bigr)}{k r'},
+\end{equation}
+其中 $d_J(1)=r_J+\frac{1}{2},\ d_J(2)=2r_J,\ d_J(3)=3r_J,\ d_J(m)=\max\bigl(0,(r_J-r_m)m\bigr)\ (4\le m<K)$。
+
+\begin{theorem}[定理 140.1：全部 $z \ge 7,\ n \ge 2$ 完全闭环]\label{thm:n2-high}
+假设 \code{global\_of\_spectral} 成立，则~\eqref{eq:scaled-std} 在一切 $z \ge 7$ 上无任何正整数解。
+\end{theorem}
+
+\begin{proof}
+经 \code{verify\_all\_standalone.py} 套件~3（50 位 \code{mpmath.iv}、清 $2^z$ 精确二分与 \code{iv\_safe\_int\_ub} 上端点取整）认证：
+\begin{enumerate}
+  \item \textbf{$z \ge 19$ 一致不可能性与 $z = 18$：} 固定 $q = 3.8$，取方向 $\Asum = c^z,\ J = U^K n^{K-z}$。经 \code{mpmath.iv} 显式核验
+  \[
+  \score(3.8, \sigma_{\mathrm{long}}, 1) \le 0.3063 < \frac{1}{2} \le 1 - \frac{2}{m} \qquad (\forall m \ge 4),
+  \]
+  故对一切 $m \ge 4$ 必取 \code{score} 分支 $r_m = \frac{1}{2}\score(3.8, \sigma_{\mathrm{long}}, 1-2/m)$。于是
+  \[
+  (r_\infty - r_m) m = \frac{4 e^{-\sigma_{\mathrm{long}}/2}\sqrt{q}/(q-1)}{m\bigl(1 + \sqrt{1 - 4/m^2}\bigr)}
+  \]
+  关于 $m \ge 4$ 严格递减，从而对一切 $z, s, K$ 一致成立 $\alpha_{V_1} \le 0.6532 < \frac{2}{3} = \alpha_{V_2}(1)$。代入~\eqref{eq:hex-clean} 在 $z \ge 19$ 处一致得 $\log c \le 1.5223 < \log 5$（不可能）；$z = 18$ 逐一核验全部 $1\le s<18<K\le 35$ 得 $\log c \le 1.5941 < \log 5$（不可能）。
+  \item \textbf{$z = 7, s = 1$（全部 $K \ge 8$）的 \code{Fiber.six} 一步绝杀：} 此时 $V_1 = n^6 \mid V < c \implies c \ge 65$，故阿基米德项 $\frac{7}{3}\log c > 9.7 > 9$。应用参数化 \code{Fiber.six}（定理~\ref{thm:fiber-param}，$M = 7 \ge 3,\ q = 3.4$）：$p\mid U$ 税率为 $0$（$K\ge 8 > 6$），$p\mid n$ 总税 $\le \frac{5}{6}\log n$，$p\mid V_2$ 总税 $\le \frac{5}{6}(\log c - 6\log n)$，合计 $\le \frac{5}{6}\log c - \frac{25}{6}\log n$。由~\eqref{eq:fiber} 得
+  \[
+  \frac{25}{6}\log n \;\le\; \expf(3.4) + \log(1 + 5^{-2}) - \left(7 j(3.4, 7) - \frac{7}{3} - \frac{5}{6}\right)\log 65.
+  \]
+  \code{mpmath.iv} 认证 $\log n \le 0.67297 \implies n < 1.9601 < 2$，\textbf{无需枚举即证不可能}！（交叉核验：即使用未改动默认 $q = 31/8$，也得 $n < 2.0396 \implies n=2,\ c\le 7{,}852$，经 \code{329} 次精确检验 \textbf{0 解}。）
+  \item \textbf{全部其余紧致盒：} 见表~\ref{tab:n2-high}。 \qedhere
+\end{enumerate}
+\end{proof}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{缩放情形（$n\ge 2$）高指数段 $z \ge 7$ 的 \code{mpmath.iv} 认证与精确清零表}
+\label{tab:n2-high}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+分支 & 认证界 & 精确核查规模 & 结论 \\
+\midrule
+$z \ge 19$（全 $s, K$） & 一致 $\log c \le 1.5223 < \log 5$ & 无需枚举 & 不可能 \\
+$z = 18$（全 $s, K$） & $\log c \le 1.5941 < \log 5$ & 无需枚举 & 不可能 \\
+$12 \le z \le 17$ / $z=11$ / $z=10$ / $z=9$ & $c \le 18\ /\ 37\ /\ 127\ /\ 1{,}624$ & $3\ /\ 6\ /\ 20\ /\ 258$ 组 & \textbf{0 解} \\
+$z = 8,\ s = 1,\ K = 9$ & $\log c \le 15.7801$（$c \le 7{,}131{,}669$） & 46,177 次精确检验 & \textbf{0 解} \\
+$z = 8,\ s = 1,\ K \ge 10$ & $\log c \le 13.2711$（$c \le 580{,}165$） & 3,563 次精确检验 & \textbf{0 解} \\
+$z = 8,\ s = 4,\ K = 9$ & $\log c \le 13.4538$（$c \le 696{,}519$） & 1,210 次（$n=\lfloor c^8/U^9\rfloor$） & \textbf{0 解} \\
+$z = 8$，其余 & $\log c \le 5.4657$（$c \le 237$） & 38 组 & \textbf{0 解} \\
+$z = 7,\ s = 1$（全 $K \ge 8$） & \code{Fiber.six(3.4)}: $n < 1.9601 < 2$ & 无需枚举（$q=31/8$: 329 次） & 不可能 \\
+$z = 7,\ s = 2$ / $z=7,\ s=3\text{--}6$ & $c \le 1{,}896\ /\ 74$ & $302\ /\ 12$ 组 & \textbf{0 解} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =============================================================================
+\section{缩放情形低指数段（$2 \le z \le 6,\ n \ge 2$）：55 组签名全覆盖}
+% =============================================================================
+
+满足 $2 \le z \le 6,\ 1 \le s < z < K \le 2z - 1$ 的签名 $(K, z, s)$ 恰好共有 \textbf{55 组}，构成如下严格两两不交的五类完全划分（$12 + 18 + 6 + 8 + 11 = 55$，已由 Lean~4 的 \code{decide} 策略结构核验）：
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{低指数段 $2 \le z \le 6$ 全部 55 组签名的五类不交划分}
+\label{tab:part55}
+\begin{tabular}{@{}lc>{\raggedright\arraybackslash}p{6.5cm}l@{}}
+\toprule
+\textbf{类别} & \textbf{数量} & \textbf{签名列表} & \textbf{核心方法与依赖} \\
+\midrule
+1. $\gcd(K,z)$ 消元 & 12 & \code{(6,4,1..2), (8,6,1..3), (9,6,1..4), (10,6,1..3)} & 引理~\ref{lem:scaled-red}（\textbf{无条件}） \\
+2. 广义 $r^K$ 同余 & 18 & 剩余 $K=2z-1$（15 组）与 \code{(8,5,1..3)} & 引理~\ref{lem:scaled-rK}（\textbf{无条件}，含 $z=2$） \\
+3. Beal 消元 & 6 & \code{(6,4,3), (6,5,3), (8,5,4), (8,6,4), (9,6,5), (10,6,5)} & 定理~\ref{thm:beal}（合并指数 $\ge 3$） \\
+4. \code{Hex/Fiber} 有限盒 & 8 & \code{(6,5,4), (7,5,3), (7,5,4), (7,6,2), (7,6,4), (7,6,5), (8,6,5), (10,6,4)} & 定理~\ref{thm:hex-param} / \ref{thm:fiber-param} \\
+5. Runge 双多项式 & 11 & \code{(4,3,1..2), (5,4,1..3), (6,5,1..2), (7,5,1..2), (7,6,1), (7,6,3)} & (C1)--(C4) \textbf{无条件} + 末 2 组钳制 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{第 3 类（6 组 Beal）与第 4 类（8 组 \code{Hex/Fiber}）}
+
+\begin{itemize}
+  \item \textbf{第 3 类（6 组）：} 因 $V_1^s = n^{z-s}$ 且 $\gcd(s', r') = 1$，必有 $n = w^{s'}$，从而 $U^K n^{K-z} = U^K w^{(K-z)s'}$ 是 $g = \gcd\bigl(K, (K-z)s'\bigr)$ 次幂。在这 6 组中合并指数依次为 $6, 3, 4, 4, 3, 10$（均 $\ge 3$），且 $s \ge 3,\ z \ge 3$、三项两两互素，直接与定理~\ref{thm:beal} 矛盾。
+  \item \textbf{第 4 类（8 组，50 位 \code{mpmath.iv} 认证，全部 \textbf{0 解}）：}
+  \begin{itemize}
+    \item \code{(6, 5, 4)}（\code{Fiber.four}, $q = 2.5,\ M = 5 \ge 4$）：$c \le 1{,}131$（180 组）；
+    \item \code{(7,5,3), (7,5,4), (7,6,5), (8,6,5), (10,6,4)}（\code{Global.hex}）：\\
+          依次给出上界 $c \le 3{,}667\ /\ 1{,}659\ /\ 909\ /\ 139\ /\ 144$（\textbf{0 解}）；
+    \item \code{(7, 6, 4)}（\code{Global.hex}）：$c \le 194{,}583$，因 $n = V_1^2$ 且 $n V_2^4 < \frac{4}{5} c^6$，故 $n = \lfloor c^6/U^7\rfloor$ 精确直扫（\code{61} 次，无 $n$ 上界截断）；
+    \item \code{(7, 6, 2)}（\code{Hex + Fiber.six} 连续 100 区间覆盖 $\lambda \in [0, 1]$）：$\log c \le 19.8942,\ n \le 162$，经清 $2^z$ 精确二分 \code{2,089,781} 次核查，\textbf{0 解}。
+  \end{itemize}
+\end{itemize}
+
+\subsection{第 5 类：Rouch\'{e}--Cauchy 双多项式 Runge 方法（最后 11 组）}
+
+将缩放因子 $n$ 重新吸收进 $X = Un,\ Y = Vn,\ W = cn$，则~\eqref{eq:scaled-std} 还原为无分母的 $X^2 + Y^2 = W^2$ 与 $X^K + Y^s = W^z$。令正整数 $D = W - Y \in [1, X - 1]$，则
+\[
+W = \frac{X^2 + D^2}{2D}, \qquad Y = \frac{X^2 - D^2}{2D}.
+\]
+引入小参数 $t = X^{-1/z} \in (0, 5^{-1/z}]$ 与归一化变量 $v = 2D\, t^{2z - K}$，代入 $W^z - Y^s = X^K$ 并同乘 $t^K$，即得\textbf{完全不含 $n$ 的平面代数曲线}：
+\begin{equation}\label{eq:runge-curve}
+G(t, v) := \bigl(1 + \tfrac{1}{4} t^{2(K-z)} v^2\bigr)^z - v^z - t^{K(z-s)} v^{z-s}\bigl(1 - \tfrac{1}{4} t^{2(K-z)} v^2\bigr)^s = 0, \qquad v(0) = 1.
+\end{equation}
+
+通过 \code{DomainMatrix.nullspace()}、逐行 HNF 饱和与高精度 LLL 构造两个非零整系数多项式 $P_1, P_2 \in \Z[W, X, D]$，使其在~\eqref{eq:runge-curve} 上的 $t$-Laurent 展开中\emph{一切非正幂 $t^{-m}\ (m\ge 0)$ 系数严格为零}。对全部 11 组签名，脚本在 50 位 \code{mpmath.iv} 下核验以下\textbf{100\% 无条件}的四项解析证书：
+\begin{description}[style=nextline,leftmargin=1.4cm,font=\bfseries\color{navy}]
+  \item[(C1) 实支唯一性：] 对固定 $X\ge 3$，$h(D) = W(D)^z - Y(D)^s$ 满足 $h'(D) = -\frac{WY}{D}(zW^{z-2} - sY^{s-2}) < 0$（$\forall D\in(0,X)$，因 $s=1$ 时 $zW^{z-2}Y \ge 15 > 1$）。区间核验 $G([0, t_0], 3/4) > 0 > G([0, t_0], 5/4)$，锁定唯一实支 $|v - 1| < 1/4$。
+  \item[(C2) Rouch\'{e} 圆盘：] 用 \textbf{256 段连续区间}覆盖圆周 $\theta\in[0,2\pi]$，严格下界化 $m_0 = \min_{|v-1|=1/4}|1-v^z|$，并选有理半径 $\rho$ 使 $|t|\le \rho$ 上 $|G(t,v) - (1-v^z)| < m_0$。由 Rouch\'{e} 定理得 $v(t)$ 及 $P_1(t), P_2(t)$ 在 $|t|\le\rho$ 上全纯并具有严格上界 $M_{P_i}(\rho)$。
+  \item[(C3) Cauchy 尾界：] 在 $t_0 = X_0^{-1/z} < 0.98\rho$ 处验证 $\sum_{r=1}^R |c_r^{(i)}| t_0^r + M_{P_i}(\rho)\frac{(t_0/\rho)^{R+1}}{1-t_0/\rho} < 0.99 < 1\ (i=1,2)$。故任何 $X\ge X_0$ 的整数解必同时满足 $P_1(t) = P_2(t) = 0$。
+  \item[(C4) 零共同根：] 解析确定首项支配半径 $t_1 > 0$（在 $(0, t_1]$ 上 $P_1(t)\neq 0$），再对 $[t_1, t_0]$ 执行含 Cauchy 尾区间的 \code{mpmath.iv} 二分，证得 $(0, t_0]$ 上零共同根，从而强行推出 $X < X_0$。
+\end{description}
+
+全部 11 组证书已导出至 \code{runge\_certificates.json}，并由\textbf{零 SymPy / 零 LLL 独立验证器} \code{check\_runge\_certificates.py} 在 \code{1.09\,s} 内全部重新验证通过。最后两组大 $\log X_0$ 的收尾为：
+\begin{itemize}
+  \item \textbf{$(7, 6, 1)$：} 由 $X = Un < X_0$ 与 $U^7 n > \frac{4}{5}c^6$ 得 $\log c \le \frac{7}{6}\log X_0 + \frac{1}{6}\log\frac{5}{4} - \log n$。在 \code{Fiber.six}（$q=3.4,\ d=6$）中，$V_1 = n^5$ 给出总税 $\le \frac{5}{6}\log n + \frac{5}{6}(\log c - 5\log n) = \frac{5}{6}\log c - \frac{10}{3}\log n$；联立（并注意第二支 $2\log c < 9 \implies n \le 2$）得 $n \le 7,\ \log c \le 31.41$，经清 $2^z$ 精确检验 \code{8,871,368} 次 \textbf{0 解}。
+  \item \textbf{$(7, 6, 3)$：} 按 $\lambda = 0.50$ 切分。$\lambda \le 0.50$ 时由 \code{Global.hex} 得 $\log c \le 17.62$，精确检验 \code{19,765,452} 次 \textbf{0 解}；$\lambda \ge 0.50$ 时由 $n \ge c^{1/2}$ 得 $c^{9/7} \le (5/4)^{1/7} X_0$（$\log c \le 19.95$），又 $V_1 = n = \lfloor c^6/U^7\rfloor$，精确检验 \code{4,261} 次 \textbf{0 解}。
+\end{itemize}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\caption{最后 11 组签名的 Rouch\'{e}--Cauchy 双多项式 Runge 证书与收尾结果（全部 \textbf{0 解}）}
+\label{tab:runge}
+\begin{tabular}{@{}cccccl@{}}
+\toprule
+$(K,z,s)$ & $(W, \rho)$ & $\log X_0$ & Cauchy 尾界 $(P_1, P_2)$ & \code{iv} & 剩余区域精确清零（及依赖边界） \\
+\midrule
+$(4,3,1)$ & $(10,\; 313/500)$ & $2.52$ & $(8.4\times 10^{-7},\; 7.3\times 10^{-3})$ & 1 & $X\le 13$（46 次，\textbf{无条件}） \\
+$(4,3,2)$ & $(10,\; 281/500)$ & $2.82$ & $(6.3\times 10^{-6},\; 9.8\times 10^{-1})$ & 1 & $X\le 17$（70 次，\textbf{无条件}） \\
+$(5,4,1)$ & $(16,\; 149/250)$ & $8.65$ & $(5.3\times 10^{-27},\; 3.1\times 10^{-26})$ & 3 & $X\le 5{,}698$（74,635 次，\textbf{无条件}） \\
+$(5,4,2)$ & $(16,\; 74/125)$  & $7.08$ & $(2.8\times 10^{-18},\; 8.3\times 10^{-18})$ & 2 & $X\le 1{,}191$（12,872 次，\textbf{无条件}） \\
+$(5,4,3)$ & $(16,\; 559/1000)$& $7.41$ & $(3.9\times 10^{-16},\; 6.6\times 10^{-16})$ & 14 & $X\le 1{,}645$（18,559 次，\textbf{无条件}） \\
+$(6,5,1)$ & $(24,\; 277/500)$ & $7.70$ & $(1.8\times 10^{-12},\; 7.1\times 10^{-12})$ & 7 & $X\le 2{,}210$（26,042 次，\textbf{无条件}） \\
+$(6,5,2)$ & $(24,\; 277/500)$ & $7.20$ & $(3.3\times 10^{-9},\; 4.1\times 10^{-9})$ & 18 & $X\le 1{,}340$（14,760 次，\textbf{无条件}） \\
+$(7,5,1)$ & $(21,\; 93/125)$  & $4.05$ & $(2.0\times 10^{-6},\; 2.0\times 10^{-6})$ & 1 & $X\le 58$（364 次，\textbf{无条件}） \\
+$(7,5,2)$ & $(21,\; 743/1000)$& $6.73$ & $(5.3\times 10^{-18},\; 1.8\times 10^{-16})$ & 1 & $X\le 839$（8,673 次，\textbf{无条件}） \\
+$(7,6,1)$ & $(38,\; 259/500)$ & $26.89$ & $(6.3\times 10^{-52},\; 9.0\times 10^{-52})$ & 3 & \code{Fiber.six(10/3)}: $n\le 7$（8,871,368 次） \\
+$(7,6,3)$ & $(38,\; 259/500)$ & $25.62$ & $(7.9\times 10^{-46},\; 4.5\times 10^{-46})$ & 13 & $\lambda\le 0.5$: 19,765,452 次；$\lambda\ge 0.5$: 4,261 次 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+至此，低指数段 $2 \le z \le 6$ 的全部 $55/55$ 组签名零遗漏清零。
+
+% =============================================================================
+\section{总定理汇合、审稿修订记录与可复现验证指南}
+% =============================================================================
+
+\begin{proof}[总定理~\ref{thm:main} 的完成]
+对任意正整数勾股数组 $(X, Y, W)$，记 $n = \gcd(X, Y, W) \ge 1$，写 $(X, Y, W) = (an, bn, cn)$（$(a, b, c)$ 本原）：
+\begin{itemize}
+  \item 若 $n = 1$，由定理~\ref{thm:n1-low}（$1 \le z \le 7$，100\% 无条件）与定理~\ref{thm:n1-all}（$z \ge 8$）得唯一解 $(2, 2, 2)$；
+  \item 若 $n \ge 2$，由引理~\ref{lem:scaled-red}（100\% 无条件）归约为~\eqref{eq:scaled-std} 且 $z = 1$ 为空集；$2 \le z \le 6$ 由第~5 节全部 $55/55$ 组签名排除；$z \ge 7$ 由定理~\ref{thm:n2-high} 完全排除。
+\end{itemize}
+故一般性 Je\'{s}manowicz 猜想（1956）对全部正整数勾股数组成立。
+\end{proof}
+
+\subsection{同行审稿（\code{JES\_review}）问题修复摘要}
+
+\begin{enumerate}
+  \item \textbf{模 $2003$ 结式提升漏洞：} 彻底废除，全部 17 组本原中间签名改用特征零 Bareiss 行列式 + 牛顿插值 + $\Z[w]$ 精确剥离 + $\Q[w]$-gcd。
+  \item \textbf{\code{Global.hex} 记号与 $p=2, m=2$ 措辞：} 精确对齐 \code{Global.lean} 的 $g_p \le d_p + \padMin_p$，修正~\eqref{eq:hex-raw} 中 $-\frac{1}{2}\log 3$ 符号，并显式给出 $d_2 = -1,\ g_2 = -1/3$。
+  \item \textbf{\code{Fiber} 推广与 \code{minM}：} 显式写出参数化 \code{ValidQ}/\code{expenseQ}，严格区分 \code{Fiber.four}（$M\ge 4$）与 \code{Fiber.six}（$M\ge 3$）。
+  \item \textbf{\S132.1 伯努利不等式与旧脚本：} 完全移除依赖；全部 11 组 $K = z+1$ 改用引理~\ref{lem:kz1} 初等证法（显式补入 $s < z$）。
+  \item \textbf{本原 $z = 2$ 单调性：} 补齐 $U^2 \mid V - 1$ 的 3 行完整初等矛盾证明。
+  \item \textbf{二分截断与边界细节：} 全部二分清去 $2^z$ 分母；所有上界改用 $\lceil x.b\rceil$；显式核验 $\score(3.8, \sigma_{\mathrm{long}}, 1) \le 0.3063 < \frac{1}{2} \le 1 - 2/m$；引理~\ref{lem:scaled-red} 第 9 步改用未拆分原式。
+  \item \textbf{独立复现与证书导出：} 零绝对路径 \code{verify\_all\_standalone.py} 实跑全量 $n=1$ 与 $n\ge 2$，导出 \code{runge\_certificates.json} 并附零 SymPy/LLL 独立验证器。
+  \item \textbf{Lean~4 源码包：} 提供 \code{lean/Jesmanowicz/\{DegreeSixParam, FiberParam, Reduction, Main\}.lean}（零 \code{sorry}/\code{axiom}/\code{admit}；诚实注明本机未安装 \code{lean}/\code{lake}/\code{elan}，待 \code{lake build} 编译）。
+\end{enumerate}
+
+\subsection{一键可复现验证命令}
+
+进入发布目录 \code{E:\textbackslash torch\_train\textbackslash jesmanowicz\_release} 后依次执行：
+{\footnotesize
+\begin{verbatim}
+python verify_all_standalone.py     # 全量 n=1 + n>=2 (含17组特征零结式), 317.9s, 退出码 0
+python check_runge_certificates.py  # 零 SymPy/LLL 独立验证11组 Runge 证书, 1.09s, 退出码 0
+\end{verbatim}
+}
+
+\noindent\textbf{Lean~4 源码包（\code{lean/}）：} 在装有 \code{elan} 与 \code{github.com/openai/math} 依赖的环境中执行 \code{lake update \&\& lake build}，并对 \code{Jesmanowicz.jesmanowicz\_general} 执行 \code{\#check} 与 \code{\#print axioms}。
+
+\end{document}

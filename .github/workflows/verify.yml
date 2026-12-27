@@ -1,0 +1,85 @@
+name: Verify Jesmanowicz Proof
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  OAI_MATH_SHA: 0364b3e06d1c3b91010358658966a9ae79491f15
+  LEAN_TOOLCHAIN: leanprover/lean4:v4.34.1
+
+jobs:
+  python-runge-cert:
+    name: Independent Runge Certificate Check (mpmath)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install mpmath
+        run: python -m pip install --upgrade pip mpmath
+
+      - name: Verify all 11 Runge certificates (zero SymPy/LLL)
+        run: python check_runge_certificates.py
+
+  lean-verify:
+    name: Lean 4 Build & Axiom Check (openai/math)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install elan & pinned Lean 4 toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain "$LEAN_TOOLCHAIN"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Check out upstream openai/math at pinned commit
+        run: |
+          git init _upstream_oai_math
+          cd _upstream_oai_math
+          git remote add origin https://github.com/openai/math.git
+          git fetch --depth 1 origin "$OAI_MATH_SHA"
+          git checkout --detach FETCH_HEAD
+
+      - name: Stage Jesmanowicz library inside openai/math/lean
+        run: |
+          rm -rf _upstream_oai_math/lean/Jesmanowicz
+          cp -r lean/Jesmanowicz _upstream_oai_math/lean/Jesmanowicz
+          cp lean/verify_axioms.lean _upstream_oai_math/lean/verify_axioms.lean
+          printf '\nlean_lib Jesmanowicz\n' >> _upstream_oai_math/lean/lakefile.lean
+
+      - name: Cache Lake dependencies and prebuilt Mathlib/OAI oleans
+        uses: actions/cache@v4
+        with:
+          path: |
+            _upstream_oai_math/lean/.lake/packages
+            _upstream_oai_math/lean/.lake/build
+          key: oai-math-${{ env.OAI_MATH_SHA }}-${{ env.LEAN_TOOLCHAIN }}
+
+      - name: Fetch prebuilt Mathlib cache and upstream deps
+        working-directory: _upstream_oai_math/lean
+        run: |
+          lake exe cache get || true
+
+      - name: Build Jesmanowicz.Main (Beal + Jesmanowicz closure only)
+        working-directory: _upstream_oai_math/lean
+        env:
+          GLIBC_TUNABLES: glibc.malloc.mmap_max=0:glibc.malloc.arena_max=1
+        run: |
+          lake build Jesmanowicz.Main
+
+      - name: Print theorem signatures and axioms
+        working-directory: _upstream_oai_math/lean
+        env:
+          GLIBC_TUNABLES: glibc.malloc.mmap_max=0:glibc.malloc.arena_max=1
+        run: |
+          lake env lean verify_axioms.lean
