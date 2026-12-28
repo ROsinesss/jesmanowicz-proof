@@ -229,7 +229,7 @@ private lemma prim_z_ge_three_elim (certs : FiniteCertificates)
           (K, z, s) = (10, 6, 1) ∨ (K, z, s) = (8, 6, 2) ∨ (K, z, s) = (9, 6, 2) ∨
           (K, z, s) = (9, 7, 1) ∨ (K, z, s) = (10, 7, 1) ∨ (K, z, s) = (11, 7, 1) ∨
           (K, z, s) = (12, 7, 1) := by
-        simp only [Prod.mk.injEq]; omega
+        simp only [Prod.mk.injEq]; interval_cases z <;> omega
       simp only [List.mem_cons, List.not_mem_nil, or_false]
       exact hcases
     exact certs.prim_char0_13 U V c K z s hp hmem heq
@@ -340,8 +340,12 @@ theorem jesmanowicz_general (certs : FiniteCertificates)
       have hcov := Reduction.partition_55_cover
       rw [List.all_eq_true] at hcov
       have hrow := hcov (K, z, s) hmem55
-      simp only [Bool.or_eq_true, List.contains_eq_mem, decide_eq_true_eq] at hrow
-      rcases hrow with ((((h1 | h2) | h3) | h4) | h5)
+      have hcov_mem :
+          (K, z, s) ∈ Reduction.gcd12 ∨ (K, z, s) ∈ Reduction.rK18 ∨
+          (K, z, s) ∈ Reduction.beal6 ∨ (K, z, s) ∈ Reduction.hexFib8 ∨
+          (K, z, s) ∈ Reduction.runge11 := by
+        simpa [or_assoc] using hrow
+      rcases hcov_mem with h1 | h2 | h3 | h4 | h5
       · exact ScaledElementary.scaled_gcd12_elim hr h1
       · exact ScaledElementary.scaled_rK18_elim hprim hn2 hr h2
       · exact Elementary.scaled_beal_elim hprim hn2 hr h3
@@ -354,14 +358,14 @@ theorem jesmanowicz_general (certs : FiniteCertificates)
         have hcap : c ≤ scaledBoxCap K z s := by
           rcases hmem_exp with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
             ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
-          · simpa [scaledBoxCap] using hb.1 rfl
-          · simpa [scaledBoxCap] using hb.2.1 rfl
-          · simpa [scaledBoxCap] using hb.2.2.1 rfl
-          · simpa [scaledBoxCap] using (hb.2.2.2.1 rfl).1
-          · simpa [scaledBoxCap] using hb.2.2.2.2.1 rfl
-          · simpa [scaledBoxCap] using hb.2.2.2.2.2.1 rfl
-          · simpa [scaledBoxCap] using hb.2.2.2.2.2.2.1 rfl
-          · simpa [scaledBoxCap] using hb.2.2.2.2.2.2.2 rfl
+          · rw [show scaledBoxCap 6 5 4 = 1150 by decide]; exact hb.1 rfl
+          · rw [show scaledBoxCap 7 5 3 = 3750 by decide]; exact hb.2.1 rfl
+          · rw [show scaledBoxCap 7 5 4 = 1700 by decide]; exact hb.2.2.1 rfl
+          · rw [show scaledBoxCap 7 6 2 = 700000000 by decide]; exact (hb.2.2.2.1 rfl).1
+          · rw [show scaledBoxCap 7 6 4 = 200000 by decide]; exact hb.2.2.2.2.1 rfl
+          · rw [show scaledBoxCap 7 6 5 = 930 by decide]; exact hb.2.2.2.2.2.1 rfl
+          · rw [show scaledBoxCap 8 6 5 = 145 by decide]; exact hb.2.2.2.2.2.2.1 rfl
+          · rw [show scaledBoxCap 10 6 4 = 145 by decide]; exact hb.2.2.2.2.2.2.2 rfl
         exact certs.scaled_bounded a b c n K z s U V1 V2 hprim hn2 hr h56.1 h56.2 hcap
           (fun h => (hb.2.2.2.1 h).2)
       · exact certs.scaled_runge_11 a b c n K z s U V1 V2 hprim hn2 hr h5

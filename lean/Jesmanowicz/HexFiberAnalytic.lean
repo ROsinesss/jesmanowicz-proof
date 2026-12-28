@@ -1633,7 +1633,7 @@ theorem scaled_hexFib8_bounds {a b c n K z s U V1 V2 : ℕ}
         have h1 : ((U ^ 6 * n : ℕ) : ℝ) ^ ((1 : ℝ) / 2) ≤ (c : ℝ) ^ ((5 : ℝ) / 2) := by
           have h1' : ((U ^ 6 * n : ℕ) : ℝ) ^ ((1 : ℝ) / 2) ≤ ((c ^ 5 : ℕ) : ℝ) ^ ((1 : ℝ) / 2) :=
             Real.rpow_le_rpow (Nat.cast_nonneg _) (by exact_mod_cast (show U ^ 6 * n ≤ c ^ 5 by omega)) (by norm_num)
-          rwa [Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul hc_posR.le, show (5 : ℝ) * (1 / 2) = 5 / 2 by norm_num] at h1'
+          rwa [Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul hc_posR.le, show ((5 : ℕ) : ℝ) * (1 / 2) = 5 / 2 by norm_num] at h1'
         have hV2_bd : ((V2 ^ 4 : ℕ) : ℝ) ^ ((1 : ℝ) / 2) ≤ (9 / 20 : ℝ) * (c : ℝ) ^ ((5 : ℝ) / 2) := by
           have : (400 : ℝ) / 81 * ((V2 ^ 4 : ℕ) : ℝ) ≤ ((c ^ 5 : ℕ) : ℝ) := by
             have h5 : 5 * V2 ^ 4 ≤ c ^ 5 := by
@@ -1774,7 +1774,7 @@ theorem scaled_hexFib8_bounds {a b c n K z s U V1 V2 : ℕ}
           have h1 : ((U ^ 7 * n : ℕ) : ℝ) ^ ((1 : ℝ) / 3) ≤ (c : ℝ) ^ (2 : ℝ) := by
             have h1' : ((U ^ 7 * n : ℕ) : ℝ) ^ ((1 : ℝ) / 3) ≤ ((c ^ 6 : ℕ) : ℝ) ^ ((1 : ℝ) / 3) :=
               Real.rpow_le_rpow (Nat.cast_nonneg _) (by exact_mod_cast (show U ^ 7 * n ≤ c ^ 6 by omega)) (by norm_num)
-            rwa [Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul hc_posR.le, show (6 : ℝ) * (1 / 3) = 2 by norm_num] at h1'
+            rwa [Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul hc_posR.le, show ((6 : ℕ) : ℝ) * (1 / 3) = 2 by norm_num] at h1'
           have h2 : ((V2 ^ 2 : ℕ) : ℝ) ^ ((1 : ℝ) / 3) ≤ (1 / 8 : ℝ) * (c : ℝ) ^ (2 : ℝ) := by
             have h512 : 512 * V2 ^ 2 ≤ c ^ 6 := by
               calc 512 * V2 ^ 2 ≤ 625 * V2 ^ 2 := by omega
@@ -1995,7 +1995,7 @@ theorem scaled_761_fiber_clamp {a b c n U V1 V2 : ℕ}
       have h1 : ((U ^ 7 * n : ℕ) : ℝ) ^ ((1 : ℝ) / 3) ≤ (c : ℝ) ^ (2 : ℝ) := by
         have h1' : ((U ^ 7 * n : ℕ) : ℝ) ^ ((1 : ℝ) / 3) ≤ ((c ^ 6 : ℕ) : ℝ) ^ ((1 : ℝ) / 3) :=
           Real.rpow_le_rpow (Nat.cast_nonneg _) (by exact_mod_cast (show U ^ 7 * n ≤ c ^ 6 by omega)) (by norm_num)
-        rwa [Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul hc_posR.le, show (6 : ℝ) * (1 / 3) = 2 by norm_num] at h1'
+        rwa [Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul hc_posR.le, show ((6 : ℕ) : ℝ) * (1 / 3) = 2 by norm_num] at h1'
       have h2 : ((V2 ^ 1 : ℕ) : ℝ) ^ ((1 : ℝ) / 3) ≤ (1 / 14 : ℝ) * (c : ℝ) ^ (2 : ℝ) := by
         have h2744 : 2744 * V2 ≤ c ^ 6 := by
           calc 2744 * V2 ≤ 3125 * V2 := by omega

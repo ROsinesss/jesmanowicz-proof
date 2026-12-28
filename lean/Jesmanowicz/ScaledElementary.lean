@@ -45,8 +45,8 @@ private lemma scaled_pyth_param {a b c n K z s U V1 V2 : ℕ}
       PythPrim U (V1 * V2) c := by
   have hprimUV : PythPrim U (V1 * V2) c := by
     rcases hr.uv_perm with ⟨rfl, hmul⟩ | ⟨rfl, hmul⟩
-    · rw [← hmul]; exact hp
-    · rw [← hmul]; exact ⟨hp.2.1, hp.1, hp.2.2.1, hp.2.2.2.1.symm, by linarith [hp.2.2.2.2]⟩
+    · rw [hmul]; exact hp
+    · rw [hmul]; exact ⟨hp.2.1, hp.1, hp.2.2.1, hp.2.2.2.1.symm, by linarith [hp.2.2.2.2]⟩
   obtain ⟨g, r, s0, hg, hs01, hs0r, hcop_rs, hadd, hsub, hU⟩ := pyth_param hprimUV
   exact ⟨g, r, s0, hg, hs01, hs0r, hcop_rs, hadd, hsub, hU, hprimUV⟩
 
@@ -66,7 +66,7 @@ private lemma scaled_2z_sub_1_r_le {a b c n z s U V1 V2 : ℕ}
   set B := s0 ^ 2
   set mg := 2 / g
   have hV_lt_c : V < c := (Elementary.pyth_bounds hprimUV).2.2.2.2.2
-  have hB1 : 1 ≤ B := by nlinarith only [hs01]
+  have hB1 : 1 ≤ B := by dsimp [B]; nlinarith only [hs01]
   have hB_pos : 0 < B := by omega
   have hn_pos : 0 < n := by omega
   have hz_pos : 0 < z := by omega
@@ -104,9 +104,10 @@ private lemma scaled_2z_sub_1_r_le {a b c n z s U V1 V2 : ℕ}
     have hsr : s0 ^ (2 * z - 1) * n ^ (z - 1) < r :=
       lt_of_mul_lt_mul_left (lt_of_mul_lt_mul_right h3 (Nat.zero_le _)) (Nat.zero_le _)
     have hsq := Nat.pow_lt_pow_left hsr (by norm_num : 2 ≠ 0)
-    rw [mul_pow, ← pow_mul, mul_comm (2 * z - 1) 2, pow_mul, ← pow_mul,
-      mul_comm (z - 1) 2] at hsq
-    exact hsq
+    have h1' : (s0 ^ (2 * z - 1) * n ^ (z - 1)) ^ 2 = B ^ (2 * z - 1) * n ^ (2 * (z - 1)) := by
+      dsimp [B]
+      rw [mul_pow, ← pow_mul, ← pow_mul, ← pow_mul, mul_comm (2 * z - 1) 2, mul_comm (z - 1) 2]
+    rwa [h1'] at hsq
   have hmgV2_lt : 2 * mg * V2 < A := by
     have hV2_le : 2 * V2 ≤ V := by
       have h1 : V1 * V2 = V := rfl
@@ -117,7 +118,7 @@ private lemma scaled_2z_sub_1_r_le {a b c n z s U V1 V2 : ℕ}
         _ ≤ mg * V := Nat.mul_le_mul_left mg hV2_le
     omega
   have hV2_term_lt : 2 ^ s * (mg ^ z * V2 ^ s) < 2 ^ (z - s) * A ^ s := by
-    have h1 : (2 * mg * V2) ^ s < A ^ s := Nat.pow_lt_pow_left hmgV2_lt (by omega)
+    have h1 : (2 * mg * V2) ^ s < A ^ s := Nat.pow_lt_pow_left hmgV2_lt (by have := hr.hs_pos; omega)
     have hsplit : mg ^ z = mg ^ (z - s) * mg ^ s := by
       rw [← pow_add, Nat.sub_add_cancel hr.hs_lt_z.le]
     calc 2 ^ s * (mg ^ z * V2 ^ s)
@@ -131,20 +132,24 @@ private lemma scaled_2z_sub_1_r_le {a b c n z s U V1 V2 : ℕ}
       by_cases ht1 : z - s = 1
       · rw [ht1, pow_one, show s = z - 1 by omega]
         have h2le : 2 ≤ 2 ^ (z - 1) * z := by
+          have hz1 : 1 ≤ z - 1 := by omega
+          have h2pow : 2 ≤ 2 ^ (z - 1) := by
+            calc 2 = 2 ^ 1 := by norm_num
+              _ ≤ 2 ^ (z - 1) := Nat.pow_le_pow_right (by norm_num) hz1
           calc 2 ≤ 2 * z := by omega
-            _ ≤ 2 ^ (z - 1) * z := Nat.mul_le_mul_right z (Nat.one_le_pow _ _ (by norm_num) |> fun _ => by
-              have : 1 ≤ z - 1 := by omega
-              calc 2 = 2 ^ 1 := by norm_num
-                _ ≤ 2 ^ (z - 1) := Nat.pow_le_pow_right (by norm_num) this)
-        exact Nat.mul_le_mul_right (A ^ (z - 1)) h2le
+            _ ≤ 2 ^ (z - 1) * z := Nat.mul_le_mul_right z h2pow
+        simpa only [mul_assoc] using Nat.mul_le_mul_right (A ^ (z - 1)) h2le
       · set t := z - s
         have ht2 : 2 ≤ t := by omega
-        have hpow_le : 2 ^ t ≤ 4 ^ (t - 1) := by
-          induction t with
-          | zero => omega
+        have hpow_le : ∀ k : ℕ, 2 ≤ k → 2 ^ k ≤ 4 ^ (k - 1) := by
+          intro k
+          induction k with
+          | zero => intro hk; omega
           | succ m ih =>
+            intro hk
             by_cases hm2 : m < 2
-            · have : m = 1 := by omega; subst this; norm_num
+            · have hm1 : m = 1 := by omega
+              subst hm1; norm_num
             · calc 2 ^ (m + 1) = 2 * 2 ^ m := by rw [pow_succ']
                 _ ≤ 2 * 4 ^ (m - 1) := Nat.mul_le_mul_left 2 (ih (by omega))
                 _ ≤ 4 * 4 ^ (m - 1) := Nat.mul_le_mul_right _ (by norm_num)
@@ -153,7 +158,7 @@ private lemma scaled_2z_sub_1_r_le {a b c n z s U V1 V2 : ℕ}
         have hA_split : A ^ (z - 1) = A ^ (t - 1) * A ^ s := by
           rw [← pow_add]; congr 1; omega
         rw [hA_split]
-        calc 2 ^ t * A ^ s ≤ A ^ (t - 1) * A ^ s := Nat.mul_le_mul_right _ (hpow_le.trans h4A)
+        calc 2 ^ t * A ^ s ≤ A ^ (t - 1) * A ^ s := Nat.mul_le_mul_right _ ((hpow_le t ht2).trans h4A)
           _ ≤ (2 ^ s * z) * (A ^ (t - 1) * A ^ s) :=
             Nat.le_mul_of_pos_left _ (mul_pos (pow_pos (by norm_num) s) (by omega))
           _ = 2 ^ s * (z * (A ^ (t - 1) * A ^ s)) := by ring
@@ -194,9 +199,12 @@ private lemma scaled_2z_sub_1_r_le {a b c n z s U V1 V2 : ℕ}
       have h1 : (A + B) ^ 2 - A ^ 2 = 2 * A * B + B ^ 2 := by
         have : (A + B) ^ 2 = A ^ 2 + 2 * A * B + B ^ 2 := by ring
         omega
-      have hB2 : B ^ 2 < A * B := by nlinarith only [hBA]
-      have : A = r ^ 2 := rfl
-      dsimp [N0]; omega
+      have hB2 : B ^ 2 < A * B := by
+        rw [sq]; exact Nat.mul_lt_mul_of_pos_right hBA hB_pos
+      calc N0 ≤ (A + B) ^ 2 - A ^ 2 := Nat.sub_le _ _
+        _ = 2 * A * B + B ^ 2 := h1
+        _ < 2 * A * B + A * B := Nat.add_lt_add_left hB2 _
+        _ = 3 * r ^ 2 * B := by dsimp [A]; ring
     have hr_lt : r < 3 * B := by
       have hcmp : r ^ 2 * r < r ^ 2 * (3 * B) := by
         have h1 : r ^ (2 * 2 - 1) = r ^ 2 * r := by norm_num; ring
@@ -285,7 +293,7 @@ private lemma scaled_85s_r_le {a b c n s U V1 V2 : ℕ}
   set B := s0 ^ 2
   set mg := 2 / g
   have hV_lt_c : V < c := (Elementary.pyth_bounds hprimUV).2.2.2.2.2
-  have hB1' : 1 ≤ B := by nlinarith only [hs01]
+  have hB1' : 1 ≤ B := by dsimp [B]; nlinarith only [hs01]
   have h2c : A + B = mg * c := by rcases hg with rfl | rfl <;> (dsimp [A, B, mg]; omega)
   have h2V : A - B = mg * V := by rcases hg with rfl | rfl <;> (dsimp [A, B, mg]; omega)
   have hBA : B < A := Nat.pow_lt_pow_left hs0r (by norm_num)
@@ -322,7 +330,7 @@ private lemma scaled_85s_r_le {a b c n s U V1 V2 : ℕ}
         _ ≤ mg * V := Nat.mul_le_mul_left mg hV2_le
     omega
   have hV2_bd : mg ^ 5 * V2 ^ s < 10 * A ^ 3 := by
-    have h1 : (2 * mg * V2) ^ s < A ^ s := Nat.pow_lt_pow_left hmgV2_lt (by omega)
+    have h1 : (2 * mg * V2) ^ s < A ^ s := Nat.pow_lt_pow_left hmgV2_lt (by have := hr.hs_pos; omega)
     have hsplit : mg ^ 5 = mg ^ (5 - s) * mg ^ s := by rw [← pow_add]; congr 1; omega
     have h2s : 2 ^ s * (mg ^ 5 * V2 ^ s) < 2 ^ (5 - s) * A ^ s := by
       calc 2 ^ s * (mg ^ 5 * V2 ^ s)
@@ -332,9 +340,17 @@ private lemma scaled_85s_r_le {a b c n s U V1 V2 : ℕ}
     have hA2 : 16 ≤ A ^ 2 := by nlinarith only [hA_ge4]
     have hcmp : 2 ^ (5 - s) * A ^ s ≤ 2 ^ s * (10 * A ^ 3) := by
       interval_cases s
-      · nlinarith only [hA2]
-      · nlinarith only [hA_ge4, pow_pos hA_pos 2]
-      · nlinarith only [pow_pos hA_pos 3]
+      · show 16 * A ^ 1 ≤ 2 * (10 * A ^ 3)
+        calc 16 * A ^ 1 = 16 * A := by ring
+          _ ≤ A ^ 2 * A := Nat.mul_le_mul_right A hA2
+          _ = A ^ 3 := by ring
+          _ ≤ 2 * (10 * A ^ 3) := by omega
+      · show 8 * A ^ 2 ≤ 4 * (10 * A ^ 3)
+        calc 8 * A ^ 2 ≤ 40 * (1 * A ^ 2) := by omega
+          _ ≤ 40 * (A * A ^ 2) := Nat.mul_le_mul_left 40 (Nat.mul_le_mul_right _ (by omega))
+          _ = 4 * (10 * A ^ 3) := by ring
+      · show 4 * A ^ 3 ≤ 8 * (10 * A ^ 3)
+        omega
     exact lt_of_mul_lt_mul_left (lt_of_lt_of_le h2s hcmp) (Nat.zero_le _)
   set S_tail := 10 * A ^ 3 * B ^ 2 + 10 * A ^ 2 * B ^ 3 + 5 * A * B ^ 4 + B ^ 5
   have hbin : (A + B) ^ 5 = A ^ 5 + 5 * A ^ 4 * B + S_tail := by dsimp [S_tail]; ring
@@ -351,8 +367,18 @@ private lemma scaled_85s_r_le {a b c n s U V1 V2 : ℕ}
     have h3 : B ^ 5 ≤ A ^ 3 * B ^ 2 := by
       have : B ^ 3 ≤ A ^ 3 := Nat.pow_le_pow_left hBA.le 3
       nlinarith only [this, show 0 ≤ B ^ 2 by positivity]
-    have hmg_pos : 0 < mg ^ 5 * V2 ^ s := mul_pos (pow_pos hmg_pos 5) (pow_pos hr.hV2_pos s)
-    dsimp [N0, S_tail]; omega
+    have h1' : 10 * A ^ 2 * B ^ 3 ≤ 10 * A ^ 3 * B ^ 2 := by
+      rw [mul_assoc, mul_assoc]; exact Nat.mul_le_mul_left 10 h1
+    have h2' : 5 * A * B ^ 4 ≤ 5 * A ^ 3 * B ^ 2 := by
+      rw [mul_assoc, mul_assoc]; exact Nat.mul_le_mul_left 5 h2
+    have hSt : S_tail ≤ 26 * A ^ 3 * B ^ 2 := by
+      dsimp [S_tail]
+      calc 10 * A ^ 3 * B ^ 2 + 10 * A ^ 2 * B ^ 3 + 5 * A * B ^ 4 + B ^ 5
+          ≤ 10 * A ^ 3 * B ^ 2 + 10 * A ^ 3 * B ^ 2 + 5 * A ^ 3 * B ^ 2 + A ^ 3 * B ^ 2 := by omega
+        _ = 26 * A ^ 3 * B ^ 2 := by ring
+    have hmg_pos' : 0 < mg ^ 5 * V2 ^ s := mul_pos (pow_pos hmg_pos 5) (pow_pos hr.hV2_pos s)
+    have hN0_lt_St : N0 < S_tail := by dsimp [N0]; omega
+    exact lt_of_lt_of_le hN0_lt_St hSt
   have hr_dvd_N0 : r ^ 8 ∣ N0 := by
     have hnat : mg ^ 5 * (U ^ 8 * n ^ 3) + mg ^ 5 * V2 ^ s = (A + B) ^ 5 := by
       rw [h2c, mul_pow, ← mul_add, hmain]
@@ -471,7 +497,7 @@ private def checkDivsAux (K z s c V U d : ℕ) : ℕ → Bool
       ok && checkDivsAux K z s c V U (d + 1) fuel
 
 private lemma checkDivs_sound {K z s c V U V1 : ℕ}
-    (hV1_pos : 1 ≤ V1) (hV1_dvd : V1 ∣ V) (hV_le : V ≤ 162)
+    (hV_pos : 0 < V) (hV1_pos : 1 ≤ V1) (hV1_dvd : V1 ∣ V) (hV_le : V ≤ 162)
     (hok : checkDivsAux K z s c V U 1 14 = true) :
     checkOneV1 K z s c V U V1 = true := by
   obtain ⟨V2, hVeq⟩ := hV1_dvd
@@ -581,16 +607,19 @@ theorem scaled_rK18_elim {a b c n K z s U V1 V2 : ℕ}
     hcop_rs.gcd_eq_one, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true] at hrow
   have hV_lt_c : V < c := by
     have ⟨_, _, _, _, hac, hbc⟩ := pyth_bounds hp
-    rcases hr.uv_perm with ⟨_, h⟩ | ⟨_, h⟩ <;> [exact h ▸ hbc; exact h ▸ hac]
+    dsimp [V]
+    rcases hr.uv_perm with ⟨_, h⟩ | ⟨_, h⟩ <;> rw [h] <;> assumption
   have huse : ∀ c' V' U' : ℕ, c' = c → V' = V → U' = U →
       checkDivsAux K z s c' V' U' 1 14 = true → False := by
     rintro _ _ _ rfl rfl rfl haux
-    have hone := checkDivs_sound (by have := hr.hV1_gt; omega) ⟨V2, rfl⟩ hV_le haux
+    have hone := checkDivs_sound (mul_pos (by have := hr.hV1_gt; omega) hr.hV2_pos)
+      (by have := hr.hV1_gt; omega) ⟨V2, rfl⟩ hV_le haux
     unfold checkOneV1 at hone
-    have hmod : V % V1 = 0 := Nat.mod_eq_zero_of_dvd ⟨V2, rfl⟩
-    have hdiv : V / V1 = V2 := Nat.mul_div_cancel_left V2 (by have := hr.hV1_gt; omega)
+    dsimp only [V] at hone
+    have hmod : (V1 * V2) % V1 = 0 := Nat.mod_eq_zero_of_dvd ⟨V2, rfl⟩
+    have hdiv : (V1 * V2) / V1 = V2 := Nat.mul_div_cancel_left V2 (by have := hr.hV1_gt; omega)
     have hgcd_v : Nat.gcd V1 V2 = 1 := hr.cop_V1_V2.gcd_eq_one
-    have hcond1 : (decide (V1 < 2) || (V % V1 != 0)) = false := by
+    have hcond1 : (decide (V1 < 2) || ((V1 * V2) % V1 != 0)) = false := by
       simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, bne_eq_false_iff_eq]
       exact ⟨by have := hr.hV1_gt; omega, hmod⟩
     rw [if_neg (by rw [hcond1]; decide)] at hone
