@@ -610,16 +610,16 @@ theorem primitive_sec53_bound_small_h {U V c K z s : ℕ}
       refine Finset.sum_congr rfl fun k hk => ?_
       have hc1 : ((1 + -X : ℤ[X]) ^ s).coeff k = (Nat.choose s k : ℤ) * (-1 : ℤ) ^ k := by
         rw [add_comm, add_pow]
-        simp only [one_pow, mul_one, finsetSum_coeff, neg_eq_neg_one_mul, mul_pow]
+        simp only [one_pow, mul_one, finsetSum_coeff]
         rw [Finset.sum_eq_single k]
-        · rw [show ((-1 : ℤ[X]) ^ k * X ^ k * (Nat.choose s k : ℤ[X])) =
+        · rw [show ((-X : ℤ[X]) ^ k * (Nat.choose s k : ℤ[X])) =
             C ((Nat.choose s k : ℤ) * (-1 : ℤ) ^ k) * X ^ k by
-              rw [C_mul, C_pow, C_neg, C_1]; simp; ring,
+              rw [neg_eq_neg_one_mul X, mul_pow, C_mul, C_pow, C_neg, C_1]; simp; ring,
             coeff_C_mul_X_pow, if_pos rfl]
         · intro j _ hne
-          rw [show ((-1 : ℤ[X]) ^ j * X ^ j * (Nat.choose s j : ℤ[X])) =
+          rw [show ((-X : ℤ[X]) ^ j * (Nat.choose s j : ℤ[X])) =
             C ((Nat.choose s j : ℤ) * (-1 : ℤ) ^ j) * X ^ j by
-              rw [C_mul, C_pow, C_neg, C_1]; simp; ring,
+              rw [neg_eq_neg_one_mul X, mul_pow, C_mul, C_pow, C_neg, C_1]; simp; ring,
             coeff_C_mul_X_pow, if_neg (Ne.symm hne)]
         · intro hnot; exact absurd hk hnot
       rw [hc1, neg_eq_neg_one_mul, mul_pow]; ring
@@ -838,7 +838,7 @@ theorem primitive_sec53_bound_large_s {U V c K z s : ℕ}
           have hm1 := h1 (-1)
           have hsub_ev : ((B : ℤ) + (-1) * (A : ℤ)) ^ (k + k) = ((A : ℤ) - (B : ℤ)) ^ (k + k) := by
             rw [show (B : ℤ) + (-1) * (A : ℤ) = -((A : ℤ) - (B : ℤ)) by ring,
-              show k + k = 2 * k by ring, pow_mul, pow_mul]; simp
+              show k + k = 2 * k by ring, pow_mul, pow_mul]; congr 1; ring
           rw [hsub_ev] at hm1
           have hadd_ev : ((B : ℤ) + 1 * (A : ℤ)) ^ (k + k) = ((A : ℤ) + (B : ℤ)) ^ (k + k) := by ring
           rw [hadd_ev] at hp1
@@ -890,7 +890,8 @@ theorem primitive_sec53_bound_large_s {U V c K z s : ℕ}
           have h4 := h2.sub h3
           rw [show (B : ℤ) ^ (2 * k + 1) - -(B : ℤ) ^ (2 * k + 1) = 2 * (B : ℤ) ^ (2 * k + 1) by ring] at h4
           have hs := Int.modEq_iff_dvd.mp h4
-          simpa [sub_eq_add_neg] using dvd_add h1 hs
+          have hcomb := dvd_add h1 hs
+          convert hcomb using 1; ring
         have hA_dvd_2 : A ∣ 2 :=
           (hcop_AB.pow_right _).dvd_of_dvd_mul_right (by exact_mod_cast hA_dvd)
         have : A ≤ 2 := Nat.le_of_dvd (by norm_num) hA_dvd_2
