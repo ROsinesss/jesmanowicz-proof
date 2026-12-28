@@ -699,7 +699,8 @@ lemma optRate_mono {q : ℝ} {s : Bool} {m n : ℕ}
     unfold score
     apply div_le_div_of_nonneg_right _ (by linarith : (0 : ℝ) ≤ q - 1)
     have hcoeff : 0 ≤ exp (-hex.weightLog s / 2) * sqrt q := by positivity
-    nlinarith only [hsqrt, hcoeff]
+    have hmul := mul_le_mul_of_nonneg_left hsqrt hcoeff
+    linarith only [hmul]
   unfold optRate
   exact div_le_div_of_nonneg_right (min_le_min hd_le hsc) (by norm_num)
 
@@ -778,7 +779,7 @@ private lemma local_estimateQ_opt {q i j : ℝ} {p : Nat.Primes}
       have hlossA : lossAtOpt q true i A p = max 0 ((i - optRate q true m) * (m : ℝ)) := by
         simp [lossAtOpt, rawLoss, m, hm4, show m ≠ 0 by omega]
       rw [hlossA]
-      refine hact.mono ?_
+      refine AtQ.mono hact ?_
       have hmax : (i - optRate q true m) * (m : ℝ) ≤ max 0 ((i - optRate q true m) * (m : ℝ)) :=
         le_max_right _ _
       linarith
@@ -815,7 +816,7 @@ private lemma local_estimateQ_opt {q i j : ℝ} {p : Nat.Primes}
       have hlossJ : lossAtOpt q false j J p = max 0 ((j - optRate q false m) * (m : ℝ)) := by
         simp [lossAtOpt, rawLoss, m, hm4, show m ≠ 0 by omega]
       rw [hlossJ]
-      refine hact.mono ?_
+      refine AtQ.mono hact ?_
       have hmax : (j - optRate q false m) * (m : ℝ) ≤ max 0 ((j - optRate q false m) * (m : ℝ)) :=
         le_max_right _ _
       linarith
@@ -900,7 +901,7 @@ theorem degreeSixQ_of_global_opt (hg : Global Shape.Local)
       refine ⟨fun _ ↦ g p - hex.padMin (σ y + σ x) (σ y - σ x), fun _ ↦ ?_, by simp⟩
       have hxσ : (σ x) ^ 2 = (X : PadicAlgCl p.val) := by rw [← map_pow, hx, map_intCast]
       have hyσ : (σ y) ^ 2 = (Y : PadicAlgCl p.val) := by rw [← map_pow, hy, map_intCast]
-      have hloc := local_estimateQ_opt (p := p) h hC2 hq hX hY hd hxσ hyσ
+      have hloc := local_estimateQ_opt (i := i) (j := j) (p := p) h hC2 hq hX hY hd hxσ hyσ
       have heq_arg : i * A.factorization p.val + j * J.factorization p.val
           - lA p - lJ p - lC p - hex.vd p.val - hex.padMin (σ y + σ x) (σ y - σ x) =
           g p - hex.padMin (σ y + σ x) (σ y - σ x) := by

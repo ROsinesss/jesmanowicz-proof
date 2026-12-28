@@ -1,8 +1,6 @@
 import Mathlib.Data.Nat.Factorization.Basic
 import Mathlib.Data.Nat.Choose.Sum
-import Mathlib.Algebra.Polynomial.Eval.Defs
-import Mathlib.Algebra.Polynomial.Degree.Definitions
-import Mathlib.Algebra.Polynomial.Coeff
+import Mathlib.FieldTheory.IsAlgClosed.Basic
 import Mathlib.Tactic
 import Jesmanowicz.Elementary
 
@@ -248,23 +246,23 @@ private lemma one_sub_X_mul_invPoly_succ {s h : ℕ} (hs : 1 ≤ s) :
   rw [X_pow_dvd_iff]
   intro i hi
   have hile : i ≤ h := by omega
-  rw [coeff_sub, sub_mul, one_mul, coeff_sub, coeff_X_mul', coeff_invPoly, coeff_invPoly,
-    if_pos hile, if_pos hile]
-  by_cases hi0 : i = 0
-  · subst hi0; simp
-  · rw [if_pos (by omega : 1 ≤ i), coeff_invPoly, if_pos (by omega : i - 1 ≤ h)]
-    have h1 : s + 1 - 1 + i = s + i := by omega
-    have h2 : s + 1 - 1 + (i - 1) = s + (i - 1) := by omega
-    have h3 : s - 1 + i = s + (i - 1) := by omega
+  cases i with
+  | zero =>
+    rw [coeff_sub, sub_mul, one_mul, coeff_sub, coeff_X_mul_zero, coeff_invPoly, coeff_invPoly,
+      if_pos hile, if_pos hile]
+    simp
+  | succ j =>
+    rw [coeff_sub, sub_mul, one_mul, coeff_sub, coeff_X_mul, coeff_invPoly, coeff_invPoly,
+      coeff_invPoly, if_pos hile, if_pos (by omega : j ≤ h), if_pos hile]
+    have h1 : s + 1 - 1 + (j + 1) = s + j + 1 := by omega
+    have h2 : s + 1 - 1 + j = s + j := by omega
+    have h3 : s - 1 + (j + 1) = s + j := by omega
     rw [h1, h2, h3]
-    have hpascal : Nat.choose (s + i) i =
-        Nat.choose (s + (i - 1)) (i - 1) + Nat.choose (s + (i - 1)) i := by
-      have : s + i = (s + (i - 1)) + 1 := by omega
-      have : i = (i - 1) + 1 := by omega
-      conv_lhs => rw [show s + i = (s + (i - 1)) + 1 by omega, show i = (i - 1) + 1 by omega]
-      exact Nat.choose_succ_succ (s + (i - 1)) (i - 1)
-    have hzp : (Nat.choose (s + i) i : ℤ) =
-        (Nat.choose (s + (i - 1)) (i - 1) : ℤ) + (Nat.choose (s + (i - 1)) i : ℤ) := by
+    have hpascal : Nat.choose (s + j + 1) (j + 1) =
+        Nat.choose (s + j) j + Nat.choose (s + j) (j + 1) :=
+      Nat.choose_succ_succ (s + j) j
+    have hzp : (Nat.choose (s + j + 1) (j + 1) : ℤ) =
+        (Nat.choose (s + j) j : ℤ) + (Nat.choose (s + j) (j + 1) : ℤ) := by
       exact_mod_cast hpascal
     linarith
 
@@ -333,10 +331,12 @@ private lemma Qpos_congr {z s : ℕ} (hs : 1 ≤ s) (hsz : s < z) :
     rw [coeff_sub]
     have h1 : ((1 + X : ℤ[X]) ^ z).coeff i = (Nat.choose z i : ℤ) := by
       rw [add_comm, add_pow]
-      simp only [one_pow, mul_one, finset_sum_coeff, coeff_X_pow_mul']
+      simp only [one_pow, mul_one, finset_sum_coeff]
       rw [Finset.sum_eq_single i]
-      · simp [coeff_X_pow, coeff_C]
-      · intro j _ hne; simp [coeff_X_pow, coeff_C, Ne.symm hne]
+      · rw [mul_comm (X ^ i), coeff_mul_X_pow', if_pos le_rfl, Nat.sub_self, coeff_natCast_ite, if_pos rfl]
+      · intro j _ hne
+        rw [mul_comm (X ^ j), show ((Nat.choose z j : ℤ[X])) = C (Nat.choose z j : ℤ) by simp,
+          coeff_C_mul_X_pow, if_neg (Ne.symm hne)]
       · intro hnot
         have : z < i := by simp only [Finset.mem_range] at hnot; omega
         omega
@@ -477,10 +477,13 @@ private lemma homEval_add_pow (d : ℕ) (A B : ℤ) :
   refine Finset.sum_congr rfl fun k hk => ?_
   have h1 : ((1 + X : ℤ[X]) ^ d).coeff k = (Nat.choose d k : ℤ) := by
     rw [add_comm, add_pow]
-    simp only [one_pow, mul_one, finset_sum_coeff, coeff_X_pow_mul']
+    simp only [one_pow, mul_one, finset_sum_coeff]
     rw [Finset.sum_eq_single k]
-    · simp [coeff_X_pow, coeff_C]
-    · intro j _ hne; simp [coeff_X_pow, coeff_C, Ne.symm hne]
+    · rw [mul_comm (X ^ k), show ((Nat.choose d k : ℤ[X])) = C (Nat.choose d k : ℤ) by simp,
+        coeff_C_mul_X_pow, if_pos rfl]
+    · intro j _ hne
+      rw [mul_comm (X ^ j), show ((Nat.choose d j : ℤ[X])) = C (Nat.choose d j : ℤ) by simp,
+        coeff_C_mul_X_pow, if_neg (Ne.symm hne)]
     · intro hnot; exact absurd hk hnot
   rw [h1]; ring
 
@@ -603,14 +606,17 @@ theorem primitive_sec53_bound_small_h {U V c K z s : ℕ}
       refine Finset.sum_congr rfl fun k hk => ?_
       have hc1 : ((1 + -X : ℤ[X]) ^ s).coeff k = (Nat.choose s k : ℤ) * (-1 : ℤ) ^ k := by
         rw [add_comm, add_pow]
-        simp only [one_pow, mul_one, finset_sum_coeff, neg_eq_neg_one_mul, mul_pow,
-          coeff_X_pow_mul']
+        simp only [one_pow, mul_one, finset_sum_coeff, neg_eq_neg_one_mul, mul_pow]
         rw [Finset.sum_eq_single k]
-        · simp [coeff_X_pow, coeff_C]; ring
+        · rw [show ((-1 : ℤ[X]) ^ k * X ^ k * (Nat.choose s k : ℤ[X])) =
+            C ((Nat.choose s k : ℤ) * (-1 : ℤ) ^ k) * X ^ k by
+              rw [C_mul, C_pow, C_neg, C_1]; simp; ring,
+            coeff_C_mul_X_pow, if_pos rfl]
         · intro j _ hne
-          rw [show (C (-1 : ℤ) ^ j * X ^ j * C (Nat.choose s j : ℤ)) =
-            C ((-1 : ℤ) ^ j * (Nat.choose s j : ℤ)) * X ^ j by rw [C_mul, C_pow, C_neg, C_1]; ring]
-          simp [coeff_C_mul, coeff_X_pow, Ne.symm hne]
+          rw [show ((-1 : ℤ[X]) ^ j * X ^ j * (Nat.choose s j : ℤ[X])) =
+            C ((Nat.choose s j : ℤ) * (-1 : ℤ) ^ j) * X ^ j by
+              rw [C_mul, C_pow, C_neg, C_1]; simp; ring,
+            coeff_C_mul_X_pow, if_neg (Ne.symm hne)]
         · intro hnot; exact absurd hk hnot
       rw [hc1, neg_eq_neg_one_mul, mul_pow]; ring
     have hQ_ev : homEval h (A : ℤ) (B : ℤ) (Qpos z s h) =
