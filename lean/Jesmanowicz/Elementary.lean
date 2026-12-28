@@ -1055,7 +1055,11 @@ private lemma step4_u_eq_z_lt_v {U V c n y z : ℕ}
       rw [hlte, hfact_cU] at hfact_le
       have hbad : z - 1 ≤ z.factorization p := by
         have hy_ge : z + 1 ≤ y := by omega
-        nlinarith only [hfact_le, hVp_ge1, hy_ge]
+        have h1 : (z + 1) * V.factorization p ≤ y * V.factorization p := Nat.mul_le_mul_right _ hy_ge
+        have h2 : (z - 1) * 1 ≤ (z - 1) * V.factorization p := Nat.mul_le_mul_left _ hVp_ge1
+        have h3 : (z + 1) * V.factorization p = (z - 1) * V.factorization p + 2 * V.factorization p := by
+          rw [← add_mul]; congr 1; omega
+        omega
       have hpow_le : p ^ z.factorization p ≤ z := Nat.le_of_dvd (by omega) (Nat.ordProj_dvd z p)
       have h3le : 3 ^ (z - 1) ≤ p ^ z.factorization p :=
         (Nat.pow_le_pow_left hp3 _).trans (Nat.pow_le_pow_right pp.pos hbad)
@@ -1856,10 +1860,11 @@ theorem scaled_reduction {a b c n x y z : ℕ}
       calc 2 ^ z * 2 ≤ 25 ^ z * 2 := Nat.mul_le_mul_right _ h1
         _ ≤ 25 ^ z * c ^ 2 := Nat.mul_le_mul_left _ (by nlinarith only [hc5])
     have : 2 ^ (z + 1) * c2 ^ (2 * z) ≤ c ^ (2 * (z + 1)) := by
-      rw [show 2 * (z + 1) = 2 * z + 2 by ring, pow_add]
+      rw [show 2 * (z + 1) = 2 * z + 2 by ring]
       calc 2 ^ (z + 1) * c2 ^ (2 * z) ≤ (25 ^ z * c ^ 2) * c2 ^ (2 * z) := Nat.mul_le_mul_right _ h2_le_25
         _ = (25 ^ z * c2 ^ (2 * z)) * c ^ 2 := by ring
         _ ≤ c ^ (2 * z) * c ^ 2 := Nat.mul_le_mul_right _ hc2_bd
+        _ = c ^ (2 * z + 2) := (pow_add c (2 * z) 2).symm
     omega
 
 /-- Immediate corollary of Lemma 3.1: `z = 1` has no solution for any `n ≥ 2`. -/
@@ -1888,8 +1893,10 @@ private lemma exists_common_root {V1 n s r : ℕ}
   have hm_pow : m ^ s = n := by
     dsimp [m]
     rw [← Finset.prod_pow]
-    conv_rhs => rw [(Nat.prod_factorization_pow_eq_self hn.ne').symm]
-    rw [Nat.support_factorization]
+    have hfull : n = ∏ p ∈ n.primeFactors, p ^ n.factorization p := by
+      rw [← Nat.support_factorization]
+      exact (Nat.prod_factorization_pow_eq_self hn.ne').symm
+    conv_rhs => rw [hfull]
     refine Finset.prod_congr rfl fun p _ => ?_
     rw [← pow_mul, Nat.div_mul_cancel (hs_dvd_fact p)]
   have hV1_pow : V1 = m ^ r := by
