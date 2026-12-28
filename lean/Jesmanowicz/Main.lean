@@ -194,9 +194,32 @@ private lemma mem_small13_of_bounds {K z s : ℕ}
     (hKz : z < K) (hK_lt : K < 2 * (z - s) + 2)
     (hKz1 : K ≠ z + 1) (hK2z : K ≠ 2 * z - 1) (h7s2 : ¬(z = 7 ∧ s ≥ 2)) :
     (K, z, s) ∈ PrimitiveElementary.small13 := by
-  have hs3 : s ≤ 3 := by omega
-  simp only [PrimitiveElementary.small13, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq]
-  interval_cases z <;> interval_cases s <;> omega
+  have hz_cases : z = 3 ∨ z = 4 ∨ z = 5 ∨ z = 6 ∨ z = 7 := by clear h7s2; omega
+  rcases hz_cases with rfl | rfl | rfl | rfl | rfl
+  · clear h7s2; omega
+  · have hs_eq : s = 1 := by clear h7s2; omega
+    subst hs_eq
+    have hK_eq : K = 6 := by clear h7s2; omega
+    subst hK_eq; decide
+  · have hs12 : s = 1 ∨ s = 2 := by clear h7s2; omega
+    rcases hs12 with rfl | rfl
+    · have hK_eq : K = 7 ∨ K = 8 := by clear h7s2; omega
+      rcases hK_eq with rfl | rfl <;> decide
+    · have hK_eq : K = 7 := by clear h7s2; omega
+      subst hK_eq; decide
+  · have hs123 : s = 1 ∨ s = 2 ∨ s = 3 := by clear h7s2; omega
+    rcases hs123 with rfl | rfl | rfl
+    · have hK_eq : K = 8 ∨ K = 9 ∨ K = 10 := by clear h7s2; omega
+      rcases hK_eq with rfl | rfl | rfl <;> decide
+    · have hK_eq : K = 8 ∨ K = 9 := by clear h7s2; omega
+      rcases hK_eq with rfl | rfl <;> decide
+    · clear h7s2; omega
+  · have hs_lt2 : ¬(s ≥ 2) := fun h => h7s2 ⟨rfl, h⟩
+    clear h7s2
+    have hs_eq : s = 1 := by omega
+    subst hs_eq
+    have hK_eq : K = 9 ∨ K = 10 ∨ K = 11 ∨ K = 12 := by omega
+    rcases hK_eq with rfl | rfl | rfl | rfl <;> decide
 
 private lemma scaled_cap_of_7_to_17 {K z s c : ℕ}
     (hz7 : 7 ≤ z) (hKz : z < K) (hs1 : 1 ≤ s) (hs71 : ¬(z = 7 ∧ s = 1))
@@ -240,16 +263,29 @@ private lemma scaled_cap_of_7_to_17 {K z s c : ℕ}
   rw [if_neg h8]
   by_cases h9 : z = 8
   · rw [if_pos h9]
-    exact hb.2.2.2.2.2.2.2.2.1 ⟨h9,
-      by intro hs1'; subst hs1'; omega,
-      by intro hs4'; subst hs4'; omega⟩
+    have hsne1 : s ≠ 1 := by
+      intro hs1'
+      by_cases hK9 : K = 9
+      · exact h5 ⟨h9, hs1', hK9⟩
+      · exact h6 ⟨h9, hs1', by clear h5 h6 h7 h8 hs71 hb; omega⟩
+    have hsne4 : s ≠ 4 := by
+      intro hs4'
+      by_cases hK9 : K = 9
+      · exact h7 ⟨h9, hs4', hK9⟩
+      · exact h8 ⟨h9, hs4', by clear h5 h6 h7 h8 hs71 hb; omega⟩
+    exact hb.2.2.2.2.2.2.2.2.1 ⟨h9, hsne1, hsne4⟩
   rw [if_neg h9]
   by_cases h10 : z = 7 ∧ s = 2
   · rw [if_pos h10]; exact hb.2.2.2.2.2.2.2.2.2.1 h10
   rw [if_neg h10]
-  have h11 : z = 7 := by omega
+  have h11 : z = 7 := by clear h5 h6 h7 h8 h10 hs71 hb; omega
+  have hs3 : 3 ≤ s := by
+    have hsne1 : s ≠ 1 := fun h => hs71 ⟨h11, h⟩
+    have hsne2 : s ≠ 2 := fun h => h10 ⟨h11, h⟩
+    clear h5 h6 h7 h8 h10 hs71 hb
+    omega
   rw [if_pos h11]
-  exact hb.2.2.2.2.2.2.2.2.2.2 ⟨h11, by omega⟩
+  exact hb.2.2.2.2.2.2.2.2.2.2 ⟨h11, hs3⟩
 
 private lemma scaled_z_le_6_elim (certs : FiniteCertificates)
     {a b c n K z s U V1 V2 : ℕ}
@@ -293,7 +329,7 @@ private lemma scaled_z_le_6_elim (certs : FiniteCertificates)
       · rw [show scaledBoxCap 7 6 5 = 930 by decide]; exact hb.2.2.2.2.2.1 rfl
       · rw [show scaledBoxCap 8 6 5 = 145 by decide]; exact hb.2.2.2.2.2.2.1 rfl
       · rw [show scaledBoxCap 10 6 4 = 145 by decide]; exact hb.2.2.2.2.2.2.2 rfl
-    exact certs.scaled_bounded a b c n K z s U V1 V2 hprim hn2 hr h56.1 h56.2 hcap
+    exact certs.scaled_bounded a b c n K z s U V1 V2 hprim hn2 hr h56.1 (h56.2.trans (by norm_num)) hcap
       (fun h => (hb.2.2.2.1 h).2)
   · exact certs.scaled_runge_11 a b c n K z s U V1 V2 hprim hn2 hr h5
 
