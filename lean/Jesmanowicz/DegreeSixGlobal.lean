@@ -247,10 +247,10 @@ lemma at_J_small {q : ℝ} {p : Nat.Primes} {x y : PadicAlgCl p.val} {m : ℕ}
       unfold VBound
       rw [show -(2 * (0 : ℝ) + -D) = D by ring, wronskian_ident]
       exact wronskian_bound_four
-        (vbound_unit_mul (by rw [hy0.coe]; exact hy_le1) h2x_bd)
-        (vbound_unit_mul (by rw [hx0.coe]; exact hx_eq1.le) h2y_bd)
-        (vbound_unit_mul (by rw [h_sub.coe]; exact hsub_eq1.le) (he1.trans h1_le_pD))
-        (vbound_unit_mul (by rw [h_add.coe]; exact hadd_eq1.le) (he2.trans h1_le_pD))
+        (vbound_unit_mul (by rw [hy0.coe, ← hy0]; exact hy_le1) h2x_bd)
+        (vbound_unit_mul (by rw [hx0.coe, ← hx0]; exact hx_eq1.le) h2y_bd)
+        (vbound_unit_mul (by rw [h_sub.coe, ← h_sub]; exact hsub_eq1.le) (he1.trans h1_le_pD))
+        (vbound_unit_mul (by rw [h_add.coe, ← h_add]; exact hadd_eq1.le) (he2.trans h1_le_pD))
   have hje : JExact ((y + x) / (y - x)) (0 - 0) (0 - 0 - D) := by
     have hv : VExact p.val ((y + x) / (y - x)) (0 - 0) := h_add.div h_sub
     simpa only [sub_zero, zero_sub] using hjb.exact (by simpa using hv)
@@ -304,10 +304,10 @@ lemma at_A_small {q : ℝ} {p : Nat.Primes} {x y : PadicAlgCl p.val} {m : ℕ}
       unfold VBound
       rw [show -(2 * (0 : ℝ) + -D) = D by ring, wronskian_ident]
       exact wronskian_bound_four
-        (vbound_unit_mul (by rw [hy0.coe]; exact hy_eq1.le) h2x_bd)
-        (vbound_unit_mul (by rw [hx0.coe]; exact hx_le1) h2y_bd)
-        (vbound_unit_mul (by rw [h_sub.coe]; exact hsub_eq1.le) (he1.trans h1_le_pD))
-        (vbound_unit_mul (by rw [h_add.coe]; exact hadd_eq1.le) (he2.trans h1_le_pD))
+        (vbound_unit_mul (by rw [hy0.coe, ← hy0]; exact hy_eq1.le) h2x_bd)
+        (vbound_unit_mul (by rw [hx0.coe, ← hx0]; exact hx_le1) h2y_bd)
+        (vbound_unit_mul (by rw [h_sub.coe, ← h_sub]; exact hsub_eq1.le) (he1.trans h1_le_pD))
+        (vbound_unit_mul (by rw [h_add.coe, ← h_add]; exact hadd_eq1.le) (he2.trans h1_le_pD))
   have hje : JExact ((y + x) / (y - x)) (0 - 0) (0 - 0 - D) := by
     have hv : VExact p.val ((y + x) / (y - x)) (0 - 0) := h_add.div h_sub
     simpa only [sub_zero, zero_sub] using hjb.exact (by simpa using hv)
@@ -462,7 +462,7 @@ private lemma local_estimateQ {q M_A M_J i j : ℝ} {p : Nat.Primes}
         simpa [m] using hxsq.val.of_pow (by norm_num : 2 ≠ 0)
       have hy0 : VExact p.val y 0 := by
         simpa using hysq.val.of_pow (by norm_num : 2 ≠ 0)
-      exact at_A_small (q := q) hm1 hx0 hxsq hy0 hysq
+      exact at_A_small (q := q) hm1 hx0 hxsq hy0 (by simpa only [sub_zero] using hysq)
   by_cases pj : p.val ∣ J
   · have hfa : A.factorization p.val = 0 := coprime_fact_zero pj h.ab.symm
     rw [lossAtA_of_zero hfa, hfa]
@@ -494,7 +494,7 @@ private lemma local_estimateQ {q M_A M_J i j : ℝ} {p : Nat.Primes}
         simpa using hxsq.val.of_pow (by norm_num : 2 ≠ 0)
       have hy0 : VExact p.val y ((m : ℝ) / 2) := by
         simpa [m] using hysq.val.of_pow (by norm_num : 2 ≠ 0)
-      exact at_J_small (q := q) hm1 hx0 hxsq hy0 hysq
+      exact at_J_small (q := q) hm1 hx0 (by simpa only [sub_zero] using hxsq) hy0 hysq
   -- Unmarked prime: p ∤ A * J * C.
   have hfa : A.factorization p.val = 0 := Nat.factorization_eq_zero_of_not_dvd pa
   have hfj : J.factorization p.val = 0 := Nat.factorization_eq_zero_of_not_dvd pj
@@ -508,7 +508,9 @@ private lemma local_estimateQ {q M_A M_J i j : ℝ} {p : Nat.Primes}
   rw [sub_add_cancel] at jet
   rw [lossAtA_of_zero hfa, lossAtJ_of_zero hfj, hfa, hfj]
   simp only [Nat.cast_zero, mul_zero, add_zero, sub_zero]
-  exact inactiveQ (jet.exact (by simpa using hr.div ht)) hr ht (le_refl (0 : ℝ))
+  have hje : JExact ((y + x) / (y - x)) (0 - 0) (0 - 0 - 0) := by
+    simpa only [sub_zero] using jet.exact (by simpa using hr.div ht)
+  exact inactiveQ hje hr ht (le_refl (0 : ℝ))
     le_rfl (by norm_num) (by simp) (by simpa using (w_bounds p).1)
 
 private lemma archQ {A J C : ℕ} {X Y : ℤ}

@@ -110,9 +110,8 @@ theorem jesmanowicz_general (certs : ComputationalCertificates)
     exact Nat.eq_of_mul_eq_mul_left hn_pos (by rwa [mul_one])
   have hpyth' : a ^ 2 + b ^ 2 = c ^ 2 := by
     have : (a ^ 2 + b ^ 2) * n ^ 2 = c ^ 2 * n ^ 2 := by
-      rw [hX', hY', hW'] at hpyth
-      ring_nf at hpyth ⊢
-      exact hpyth
+      rw [hX', hY', hW', mul_pow, mul_pow, mul_pow] at hpyth
+      linarith
     exact Nat.eq_of_mul_eq_mul_right (pow_pos hn_pos 2) this
   have hprim : Elementary.PythPrim a b c := ⟨ha, hb, hc, hcop, hpyth'⟩
   rw [hX', hY', hW'] at heq
