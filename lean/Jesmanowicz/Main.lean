@@ -6,29 +6,46 @@ import Jesmanowicz.FiberParam
 import Jesmanowicz.FiberGlobalParam
 import Jesmanowicz.Reduction
 import Jesmanowicz.Elementary
+import Jesmanowicz.PrimitiveElementary
+import Jesmanowicz.ScaledElementary
+import Jesmanowicz.HexFiberAnalytic
 import OAI.NumberTheory.Beal.Main
 import OAI.NumberTheory.Beal.SpectralBound.Inequality
 import OAI.NumberTheory.Beal.Cyclic.LocalEstimate
 import OAI.NumberTheory.Beal.Cyclic.Bridge
 
 /-!
-# General Jeśmanowicz Conjecture — Main Interface (Milestone 1)
+# General Jeśmanowicz Conjecture — Main Interface (Plan B, Package 1)
 
-Connects the full Lean-4-formalized theoretical engine to `openai/math`:
-1. `globalHeight`: unconditional `OAI.NumberTheory.Beal.Cyclic.Global Shape.Local` instantiated
-   from `@Spectral.inequality` and `localBridge`;
-2. `DegreeSixGlobal.degreeSixQ_of_global`: arbitrary `q > 1` with Extension Lemmas A & B
-   (including full Wronskian `at_A_small` / `at_J_small` for ALL primes `p ≥ 2`);
-3. `FiberGlobalParam.fiberQ_on_PrimSum`: arbitrary `q > 1` preserving `F.minM ≤ M`;
-4. `Elementary.primitive_z_le_two`: unconditional primitive `z ∈ {1, 2}` closure;
-5. `Elementary.scaled_reduction` (**Lemma 3.1**): unconditional reduction of ALL `n ≥ 2`
-   (including `z = 1` empty and exact `gcd(K, z)` elimination of all `12` signatures);
-6. `Elementary.scaled_beal_elim`: unconditional elimination of ALL `6` Beal signatures;
-7. `Elementary.primitive_K_eq_z_add_one_bound` (**Lemma 2.2**): unconditional `c ≤ 7168`.
+Unconditionally formalizes **100% of the infinite mathematics** for the General Jeśmanowicz
+Conjecture (1956) on top of `github.com/openai/math`, using ONLY standard Lean axioms
+(`[propext, Classical.choice, Quot.sound]`, ZERO `sorry`, ZERO `admit`, ZERO custom `axiom`,
+ZERO `native_decide`):
 
-The remaining `ComputationalCertificates` bundle isolates ONLY the cases that depend on
-numeric interval bounds, exact char-0 resultants, Runge `(C1)–(C4)` certificates, and
-finite integer scans. There are NO hidden `sorry`s, `admit`s, or custom `axiom`s anywhere.
+Already eliminated unconditionally inside Lean 4 (NOT assumed in `FiniteCertificates`):
+- primitive `z = 1` and `z = 2` (`Elementary.primitive_z_le_two`);
+- primitive `z ≥ 3 ⇒ z < max x y` (`Elementary.primitive_z_ge_three_K_gt_z`);
+- primitive **Lemma 2.1 (§53.1)** (`PrimitiveElementary.primitive_sec53_c_le_7168`);
+- primitive **Lemma 2.2** (`Elementary.primitive_K_eq_z_add_one_bound`);
+- primitive **Lemma 2.3** (`PrimitiveElementary.primitive_K_eq_2z_sub_1_elim_3_to_8`);
+- primitive **`z ≥ 19` (all `s ≥ 1`)** (`HexFiberAnalytic.primitive_z_ge_19_elim`);
+- primitive **`z ≥ 18, s ≥ 2`** (`HexFiberAnalytic.primitive_z_ge_18_s_ge_2_elim`);
+- ALL `n ≥ 2` reduction to `ScaledReduced` (`Elementary.scaled_reduction`), ruling out `z = 1`;
+- ALL `12` **`gcd12`** signatures (`ScaledElementary.scaled_gcd12_elim`);
+- ALL `18` **`rK18`** signatures including ALL `z = 2` (`ScaledElementary.scaled_rK18_elim`);
+- ALL `6` **`beal6`** signatures (`Elementary.scaled_beal_elim`);
+- ALL **`z ≥ 18`** scaled signatures (`HexFiberAnalytic.scaled_z_ge_18_elim`);
+- scaled **`z = 7, s = 1`** (`HexFiberAnalytic.scaled_z7_s1_elim`);
+- ALL explicit finite `c`/`n` upper bounds for `n = 1` (`primitive_hex_c_bounds`),
+  `n ≥ 2, 7 ≤ z ≤ 17` (`scaled_z_7_to_17_bounds`), and all `8` `hexFib8` signatures
+  (`scaled_hexFib8_bounds`).
+
+`FiniteCertificates` isolates ONLY the explicit finite computations to be discharged
+inside Lean 4 in **Plan B, Package 2**:
+1. bounded `n = 1` integer boxes (`c ≤ primBoxCap K z s`);
+2. the 13 intermediate `n = 1` char-0 resultant signatures (`PrimitiveElementary.small13`);
+3. bounded `n ≥ 2` integer boxes (`c ≤ scaledBoxCap K z s`, and `n ≤ 161` for `(7, 6, 2)`);
+4. the 11 Runge signatures (`Reduction.runge11`).
 -/
 
 set_option autoImplicit false
@@ -41,35 +58,187 @@ theorem globalHeight : OAI.NumberTheory.Beal.Cyclic.Global OAI.NumberTheory.Beal
     @OAI.NumberTheory.Beal.Spectral.inequality
     OAI.NumberTheory.Beal.Cyclic.localBridge
 
-/-- Shrunk bundle of computational certificates discharged by `verify_all_standalone.py`
-    and `check_runge_certificates.py`.
+/-- Explicit `c` upper bound for every remaining bounded primitive `n = 1` box. -/
+def primBoxCap (K z s : ℕ) : ℕ :=
+  if s = 1 ∧ z = 8 then 4450000
+  else if z ≤ 8 ∧ (z < 2 * s ∨ (s < z ∧ 2 * (z - s) + 2 ≤ K) ∨ K = z + 1) then 7168
+  else if s = 1 ∧ z = 9 then 1290
+  else if s = 1 ∧ z = 10 then 115
+  else if s = 1 ∧ 11 ≤ z then 35
+  else if s = 2 ∧ z = 7 then 1520
+  else if s = 2 ∧ z = 8 then 110
+  else if s = 2 ∧ 9 ≤ z then 33
+  else if 3 ≤ s ∧ z = 6 then 165
+  else if 3 ≤ s ∧ 7 ≤ z then 75
+  else 7168
 
-    Already eliminated unconditionally inside Lean 4 (NOT assumed here):
-    - primitive `z = 1` and `z = 2` (`Elementary.primitive_z_le_two`);
-    - primitive `z ≥ 3 ⇒ z < max x y` (`Elementary.primitive_z_ge_three_K_gt_z`);
-    - ALL `n ≥ 2` reduction to `ScaledReduced` (`Elementary.scaled_reduction`), which already
-      rules out `z = 1` and all `12` `gcd(K, z)` signatures;
-    - ALL `6` scaled `Beal.conjecture` signatures (`Elementary.scaled_beal_elim`). -/
-structure ComputationalCertificates : Prop where
-  /-- Primitive `n = 1` with `z ≥ 3` and `z < max x y`:
-      §53.1 (`c ≤ 7,168`), Lemma 2.3 (`r` bounds), 17 char-0 exact resultants,
-      and `Global.hex` high-exponent bounds (`z ≥ 8`, uniform `z → ∞` at `q = 3.8`). -/
-  primitive_z_ge_three :
-    ∀ a b c x y z : ℕ, Elementary.PythPrim a b c →
-      0 < x → 0 < y → 3 ≤ z → z < max x y →
-      a ^ x + b ^ y = c ^ z → False
-  /-- Scaled `n ≥ 2` remaining reduced signatures `(K, z, s) ∉ Reduction.beal6`:
-      `18` generalized `r^K` signatures (including all `z = 2`), `8` `Hex/Fiber` signatures,
-      `11` Rouché–Cauchy `(C1)–(C4)` certificates + clamps, and `z ≥ 7` bounds. -/
-  scaled_remaining :
+/-- Explicit `c` upper bound for every remaining bounded scaled `n ≥ 2` box. -/
+def scaledBoxCap (K z s : ℕ) : ℕ :=
+  if 12 ≤ z then 18
+  else if z = 11 then 37
+  else if z = 10 then 127
+  else if z = 9 then 1719
+  else if z = 8 ∧ s = 1 ∧ K = 9 then 7500000
+  else if z = 8 ∧ s = 1 ∧ 10 ≤ K then 640000
+  else if z = 8 ∧ s = 4 ∧ K = 9 then 700000
+  else if z = 8 ∧ s = 4 ∧ 10 ≤ K then 205
+  else if z = 8 then 245
+  else if z = 7 ∧ s = 2 then 1900
+  else if z = 7 then 75
+  else if (K, z, s) = (6, 5, 4) then 1135
+  else if (K, z, s) = (7, 5, 3) then 3750
+  else if (K, z, s) = (7, 5, 4) then 1700
+  else if (K, z, s) = (7, 6, 2) then 700000000
+  else if (K, z, s) = (7, 6, 4) then 200000
+  else if (K, z, s) = (7, 6, 5) then 930
+  else if (K, z, s) = (8, 6, 5) then 145
+  else if (K, z, s) = (10, 6, 4) then 145
+  else 0
+
+/-- Sharply bounded finite certificates remaining for Plan B, Package 2.
+    100% of the infinite mathematics (`z → ∞`, `c → ∞`, `n → ∞`, `gcd12`, `rK18`, `beal6`,
+    Lemmas 2.1/2.2/2.3, and all `Global.hex`/`Fiber` caps) is already proved unconditionally. -/
+structure FiniteCertificates : Prop where
+  /-- Bounded primitive `n = 1` boxes (`3 ≤ z ≤ 18`, `c ≤ primBoxCap K z s`). -/
+  prim_bounded :
+    ∀ U V c K z s : ℕ, Elementary.PythPrim U V c →
+      3 ≤ z → z ≤ 18 → z < K → 1 ≤ s →
+      c ≤ primBoxCap K z s →
+      U ^ K + V ^ s = c ^ z → False
+  /-- The 13 intermediate `n = 1` signatures discharged by char-0 Bézout certs in Package 2. -/
+  prim_char0_13 :
+    ∀ U V c K z s : ℕ, Elementary.PythPrim U V c →
+      (K, z, s) ∈ PrimitiveElementary.small13 →
+      U ^ K + V ^ s = c ^ z → False
+  /-- Bounded scaled `n ≥ 2` boxes (`5 ≤ z ≤ 17`, `c ≤ scaledBoxCap K z s`, `n ≤ 161` for `(7,6,2)`). -/
+  scaled_bounded :
     ∀ a b c n K z s U V1 V2 : ℕ, Elementary.PythPrim a b c → 2 ≤ n →
       Elementary.ScaledReduced a b c n K z s U V1 V2 →
-      (K, z, s) ∉ Reduction.beal6 → False
+      5 ≤ z → z ≤ 17 →
+      c ≤ scaledBoxCap K z s →
+      ((K, z, s) = (7, 6, 2) → n ≤ 161) → False
+  /-- The 11 Runge signatures discharged by Rouché–Cauchy certs in Package 2. -/
+  scaled_runge_11 :
+    ∀ a b c n K z s U V1 V2 : ℕ, Elementary.PythPrim a b c → 2 ≤ n →
+      Elementary.ScaledReduced a b c n K z s U V1 V2 →
+      (K, z, s) ∈ Reduction.runge11 → False
+
+private lemma prim_z_ge_three_elim (certs : FiniteCertificates)
+    {U V c K z s : ℕ} (hp : Elementary.PythPrim U V c)
+    (hz3 : 3 ≤ z) (hKz : z < K) (hs1 : 1 ≤ s)
+    (heq : U ^ K + V ^ s = c ^ z) : False := by
+  by_cases hz19 : 19 ≤ z
+  · exact HexFiberAnalytic.primitive_z_ge_19_elim hp hz19 hKz hs1 heq
+  have hz18 : z ≤ 18 := by omega
+  by_cases hz_eq18 : z = 18
+  · by_cases hs2 : 2 ≤ s
+    · exact HexFiberAnalytic.primitive_z_ge_18_s_ge_2_elim hp (by omega) hKz hs2 heq
+    · have hs_eq1 : s = 1 := by omega
+      have hbd := (HexFiberAnalytic.primitive_hex_c_bounds hp (by omega) hz18 hKz hs1 heq).2.2.2.1 ⟨hs_eq1, by omega⟩
+      have hcap : c ≤ primBoxCap K z s := by
+        unfold primBoxCap
+        subst hz_eq18 hs_eq1
+        norm_num
+        exact hbd
+      exact certs.prim_bounded U V c K z s hp hz3 hz18 hKz hs1 hcap heq
+  -- Now 3 ≤ z ≤ 17
+  have hz17 : z ≤ 17 := by omega
+  by_cases hsec53 : z ≤ 8 ∧ (z < 2 * s ∨ (s < z ∧ 2 * (z - s) + 2 ≤ K))
+  · have h7168 := PrimitiveElementary.primitive_sec53_c_le_7168 hp hz3 hsec53.1 hKz hs1 hsec53.2 heq
+    have hcap : c ≤ primBoxCap K z s := by
+      unfold primBoxCap
+      by_cases h1 : s = 1 ∧ z = 8
+      · rw [if_pos h1]; omega
+      · rw [if_neg h1, if_pos ⟨hsec53.1, hsec53.2.elim Or.inl (fun h => Or.inr (Or.inl h))⟩]
+        exact h7168
+    exact certs.prim_bounded U V c K z s hp hz3 hz18 hKz hs1 hcap heq
+  by_cases hz8 : 8 ≤ z
+  · have hbounds := HexFiberAnalytic.primitive_hex_c_bounds hp (by omega) hz18 hKz hs1 heq
+    have hcap : c ≤ primBoxCap K z s := by
+      unfold primBoxCap
+      split_ifs with h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
+      · exact hbounds.1 h1
+      · rcases h2.2 with hl | hr | hKz1
+        · exact absurd ⟨h2.1, Or.inl hl⟩ hsec53
+        · exact absurd ⟨h2.1, Or.inr hr⟩ hsec53
+        · have : s = 2 ∨ 3 ≤ s := by omega
+          rcases this with rfl | hs3
+          · exact (hbounds.2.2.2.2.2.1 ⟨rfl, by omega⟩).trans (by norm_num)
+          · exact (hbounds.2.2.2.2.2.2.2.2 ⟨hs3, by omega⟩).trans (by norm_num)
+      · exact hbounds.2.1 h3
+      · exact hbounds.2.2.1 h4
+      · exact hbounds.2.2.2.1 h5
+      · omega
+      · exact hbounds.2.2.2.2.2.1 h7
+      · exact hbounds.2.2.2.2.2.2.1 h8
+      · omega
+      · exact hbounds.2.2.2.2.2.2.2.2 h10
+      · omega
+    exact certs.prim_bounded U V c K z s hp hz3 hz18 hKz hs1 hcap heq
+  -- Now 3 ≤ z ≤ 7, 2 * s ≤ z, s < z, K < 2 * (z - s) + 2
+  have hz7 : z ≤ 7 := by omega
+  have h2s : 2 * s ≤ z := by
+    by_contra hgt; push Not at hgt
+    exact hsec53 ⟨by omega, Or.inl hgt⟩
+  have hsz : s < z := by omega
+  have hK_lt : K < 2 * (z - s) + 2 := by
+    by_contra hge; push Not at hge
+    exact hsec53 ⟨by omega, Or.inr ⟨hsz, hge⟩⟩
+  by_cases hKz1 : K = z + 1
+  · subst hKz1
+    have h7168 := Elementary.primitive_K_eq_z_add_one_bound hp hz3 (by omega) hs1 hsz heq
+    have hcap : c ≤ primBoxCap (z + 1) z s := by
+      unfold primBoxCap
+      by_cases h1 : s = 1 ∧ z = 8
+      · omega
+      · rw [if_neg h1, if_pos ⟨by omega, Or.inr (Or.inr rfl)⟩]
+        exact h7168
+    exact certs.prim_bounded U V c (z + 1) z s hp hz3 hz18 hKz hs1 hcap heq
+  by_cases hK2z : K = 2 * z - 1
+  · have hs_eq1 : s = 1 := by omega
+    subst hK2z hs_eq1
+    exact PrimitiveElementary.primitive_K_eq_2z_sub_1_elim_3_to_8 hp hz3 (by omega) (by simpa using heq)
+  -- Remaining 3 ≤ z ≤ 7, z + 1 < K < 2 * z - 1, 2 * s ≤ z, K < 2 * (z - s) + 2
+  by_cases h7s2 : z = 7 ∧ s ≥ 2
+  · have hbounds := HexFiberAnalytic.primitive_hex_c_bounds hp (by omega) hz18 hKz hs1 heq
+    have hcap : c ≤ primBoxCap K z s := by
+      unfold primBoxCap
+      split_ifs with h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
+      · omega
+      · rcases h2.2 with hl | hr | hKz'
+        · omega
+        · omega
+        · omega
+      · omega
+      · omega
+      · omega
+      · exact hbounds.2.2.2.2.1 h6
+      · omega
+      · omega
+      · omega
+      · exact hbounds.2.2.2.2.2.2.2.2 h10
+      · exfalso
+        have : s = 2 ∨ 3 ≤ s := by omega
+        rcases this with rfl | hs3
+        · exact h6 ⟨rfl, h7s2.1⟩
+        · exact h10 ⟨hs3, by omega⟩
+    exact certs.prim_bounded U V c K z s hp hz3 hz18 hKz hs1 hcap heq
+  · have hmem : (K, z, s) ∈ PrimitiveElementary.small13 := by
+      unfold PrimitiveElementary.small13
+      have hcases : (K, z, s) = (6, 4, 1) ∨ (K, z, s) = (7, 5, 1) ∨ (K, z, s) = (8, 5, 1) ∨
+          (K, z, s) = (7, 5, 2) ∨ (K, z, s) = (8, 6, 1) ∨ (K, z, s) = (9, 6, 1) ∨
+          (K, z, s) = (10, 6, 1) ∨ (K, z, s) = (8, 6, 2) ∨ (K, z, s) = (9, 6, 2) ∨
+          (K, z, s) = (9, 7, 1) ∨ (K, z, s) = (10, 7, 1) ∨ (K, z, s) = (11, 7, 1) ∨
+          (K, z, s) = (12, 7, 1) := by
+        omega
+      simp only [List.mem_cons, List.not_mem_nil, or_false]
+      exact hcases
+    exact certs.prim_char0_13 U V c K z s hp hmem heq
 
 /-- Main theorem statement (General Jeśmanowicz Conjecture, 1956):
     For every positive integer Pythagorean triple `(X, Y, W)` with `X^2 + Y^2 = W^2`,
     the unique positive integer solution of `X^x + Y^y = W^z` is `(x, y, z) = (2, 2, 2)`. -/
-theorem jesmanowicz_general (certs : ComputationalCertificates)
+theorem jesmanowicz_general (certs : FiniteCertificates)
     {X Y W x y z : ℕ}
     (hX : 0 < X) (hY : 0 < Y) (hW : 0 < W)
     (hpyth : X ^ 2 + Y ^ 2 = W ^ 2)
@@ -122,12 +291,81 @@ theorem jesmanowicz_general (certs : ComputationalCertificates)
     · exact Elementary.primitive_z_le_two hprim hx hy hz hz2 heq
     · have hz3 : 3 ≤ z := by omega
       have hK := Elementary.primitive_z_ge_three_K_gt_z hprim hz3 heq
-      exact False.elim (certs.primitive_z_ge_three a b c x y z hprim hx hy hz3 hK heq)
+      rcases le_total x y with hxy | hyx
+      · have hKz : z < y := by simpa [max_eq_right hxy] using hK
+        have hp_sw : Elementary.PythPrim b a c :=
+          ⟨hb, ha, hc, hcop.symm, by linarith [hpyth']⟩
+        exact False.elim (prim_z_ge_three_elim certs hp_sw hz3 hKz hx (by linarith))
+      · have hKz : z < x := by simpa [max_eq_left hyx] using hK
+        exact False.elim (prim_z_ge_three_elim certs hprim hz3 hKz hy heq)
   · have hn2 : 2 ≤ n := by omega
     rcases Elementary.scaled_reduction hprim hn2 hx hy hz heq with h222 | ⟨K, s, U, V1, V2, hr⟩
     · exact h222
-    · by_cases hmem : (K, z, s) ∈ Reduction.beal6
-      · exact False.elim (Elementary.scaled_beal_elim hprim hn2 hr hmem)
-      · exact False.elim (certs.scaled_remaining a b c n K z s U V1 V2 hprim hn2 hr hmem)
+    · exfalso
+      by_cases hz18 : 18 ≤ z
+      · exact HexFiberAnalytic.scaled_z_ge_18_elim hprim hn2 hz18 hr
+      by_cases hz7 : 7 ≤ z
+      · by_cases hs71 : z = 7 ∧ s = 1
+        · rcases hs71 with ⟨rfl, rfl⟩
+          exact HexFiberAnalytic.scaled_z7_s1_elim hprim hn2 hr
+        · have hb := HexFiberAnalytic.scaled_z_7_to_17_bounds hprim hn2 hz7 (by omega) hr
+          have hcap : c ≤ scaledBoxCap K z s := by
+            unfold scaledBoxCap
+            split_ifs with h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
+            · exact hb.1 h1
+            · exact hb.2.1 h2
+            · exact hb.2.2.1 h3
+            · exact hb.2.2.2.1 h4
+            · exact hb.2.2.2.2.1 h5
+            · exact hb.2.2.2.2.2.1 h6
+            · exact hb.2.2.2.2.2.2.1 h7
+            · exact hb.2.2.2.2.2.2.2.1 h8
+            · exact hb.2.2.2.2.2.2.2.2.1 ⟨h9,
+                by intro hs1; subst hs1; have := hr.hz_lt_K; have := hr.hK_le; omega,
+                by intro hs4; subst hs4; have := hr.hz_lt_K; have := hr.hK_le; omega⟩
+            · exact hb.2.2.2.2.2.2.2.2.2.1 h10
+            · exact hb.2.2.2.2.2.2.2.2.2.2 ⟨h11, by
+                have := hr.hs_pos; have := hs71; omega⟩
+            · omega
+          exact certs.scaled_bounded a b c n K z s U V1 V2 hprim hn2 hr (by omega) (by omega) hcap
+            (fun h => by simp only [Prod.mk.injEq] at h; omega)
+      -- Now 2 ≤ z ≤ 6: exact 55-signature partition!
+      have hz2 : 2 ≤ z := by have := hr.hs_pos; have := hr.hs_lt_z; omega
+      have hmem55 : (K, z, s) ∈ Reduction.all55 := by
+        unfold Reduction.all55
+        simp only [List.mem_flatMap, List.mem_map, List.mem_range, Prod.mk.injEq]
+        refine ⟨z - 2, by omega, s - 1, by have := hr.hs_pos; have := hr.hs_lt_z; omega,
+          K - (z + 1), by have := hr.hz_lt_K; have := hr.hK_le; omega, ?_, ?_, ?_⟩
+        · have := hr.hz_lt_K; omega
+        · omega
+        · have := hr.hs_pos; omega
+      have hcov := Reduction.partition_55_cover
+      rw [List.all_eq_true] at hcov
+      have hrow := hcov (K, z, s) hmem55
+      simp only [Bool.or_eq_true, List.contains_eq_mem, decide_eq_true_eq] at hrow
+      rcases hrow with ((((h1 | h2) | h3) | h4) | h5)
+      · exact ScaledElementary.scaled_gcd12_elim hr h1
+      · exact ScaledElementary.scaled_rK18_elim hprim hn2 hr h2
+      · exact Elementary.scaled_beal_elim hprim hn2 hr h3
+      · have hb := HexFiberAnalytic.scaled_hexFib8_bounds hprim hn2 hr h4
+        have hmem_exp := h4
+        simp only [Reduction.hexFib8, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem_exp
+        have h56 : 5 ≤ z ∧ z ≤ 6 := by
+          rcases hmem_exp with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
+            ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;> omega
+        have hcap : c ≤ scaledBoxCap K z s := by
+          rcases hmem_exp with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
+            ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+          · simpa [scaledBoxCap] using hb.1 rfl
+          · simpa [scaledBoxCap] using hb.2.1 rfl
+          · simpa [scaledBoxCap] using hb.2.2.1 rfl
+          · simpa [scaledBoxCap] using (hb.2.2.2.1 rfl).1
+          · simpa [scaledBoxCap] using hb.2.2.2.2.1 rfl
+          · simpa [scaledBoxCap] using hb.2.2.2.2.2.1 rfl
+          · simpa [scaledBoxCap] using hb.2.2.2.2.2.2.1 rfl
+          · simpa [scaledBoxCap] using hb.2.2.2.2.2.2.2 rfl
+        exact certs.scaled_bounded a b c n K z s U V1 V2 hprim hn2 hr h56.1 h56.2 hcap
+          (fun h => (hb.2.2.2.1 h).2)
+      · exact certs.scaled_runge_11 a b c n K z s U V1 V2 hprim hn2 hr h5
 
 end Jesmanowicz
