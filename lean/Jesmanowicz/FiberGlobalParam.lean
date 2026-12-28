@@ -37,7 +37,7 @@ private lemma hasFiniteSupport_of_fact (N : ℕ) (f : Nat.Primes → ℝ)
   refine ((N.factorization.support.finite_toSet).preimage
     Subtype.val_injective.injOn).subset ?_
   intro p hp
-  simp only [Function.mem_support, Set.mem_preimage, Finset.mem_coe,
+  simp only [Set.mem_preimage, Finset.mem_coe,
     Finsupp.mem_support_iff, ne_eq] at hp ⊢
   intro h0
   exact hp (hf p h0)
@@ -48,7 +48,7 @@ private lemma hfs_sub {f g : Nat.Primes → ℝ}
   (hf.union hg).subset fun p hp => by
     simp only [Function.mem_support, Set.mem_union, ne_eq] at hp ⊢
     by_contra h
-    push_neg at h
+    push Not at h
     exact hp (by simp [h.1, h.2])
 
 private lemma hasFiniteSupport_mul_log {f : Nat.Primes → ℝ} (hf : f.HasFiniteSupport) :
@@ -465,14 +465,15 @@ theorem fiberQ_on_PrimSum (global : Global Shape.Local)
     rw [map_intCast, map_intCast]
     have htaxU : 0 ≤ tU p := fiberTax_nonneg F U p
     have htaxV : 0 ≤ tV p := fiberTax_nonneg F V p
+    have hpU : F.Pays (X : PadicAlgCl p.val) (U.factorization p.val) (tU p + tV p) :=
+      (pays_int_tax p h.b_pos absX).mono (by linarith only [htaxV])
+    have hpV : F.Pays (Y : PadicAlgCl p.val) (V.factorization p.val) (tU p + tV p) :=
+      (pays_int_tax p h.c_pos absY).mono (by linarith only [htaxU])
     have inp : F.Input m j (X : PadicAlgCl p.val) Y (g p) := by
-      refine .mk
-        ((pays_int_tax p h.b_pos absX).mono (by linarith))
-        ((pays_int_tax p h.c_pos absY).mono (by linarith))
-        (ν_minQ p h) ?_ (ν_orderQ p fT) (by linarith) ?_
+      refine .mk hpU hpV (ν_minQ p h) ?_ (ν_orderQ p fT) (by linarith only [htaxU, htaxV]) ?_
       · rw [← Int.cast_sub, diff, Int.cast_natCast, Nat.factorization_def _ p.property]
         exact .natCast h.a_pos.ne'
-      · dsimp [g, gT]; linarith
+      · dsimp [g, gT]; linarith only []
     exact ⟨fun _ => g p, fun _ => inp, by simp⟩
 
 end Jesmanowicz.FiberGlobalParam

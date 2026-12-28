@@ -41,7 +41,7 @@ private lemma hasFiniteSupport_of_fact (N : ℕ) (f : Nat.Primes → ℝ)
   refine ((N.factorization.support.finite_toSet).preimage
     Subtype.val_injective.injOn).subset ?_
   intro p hp
-  simp only [Function.mem_support, Set.mem_preimage, Finset.mem_coe,
+  simp only [Set.mem_preimage, Finset.mem_coe,
     Finsupp.mem_support_iff, ne_eq] at hp ⊢
   intro h0
   exact hp (hf p h0)
@@ -52,7 +52,7 @@ private lemma hfs_sub {f g : Nat.Primes → ℝ}
   (hf.union hg).subset fun p hp => by
     simp only [Function.mem_support, Set.mem_union, ne_eq] at hp ⊢
     by_contra h
-    push_neg at h
+    push Not at h
     exact hp (by simp [h.1, h.2])
 private lemma hasFiniteSupport_mul_log {f : Nat.Primes → ℝ} (hf : f.HasFiniteSupport) :
     (fun p : Nat.Primes => f p * log p.val).HasFiniteSupport :=
@@ -92,6 +92,18 @@ lemma lossAtJ_fin (M_J j : ℝ) (J : ℕ) : (lossAtJ M_J j J).HasFiniteSupport :
 lemma lossAtC_fin (C : ℕ) : (lossAtC C).HasFiniteSupport :=
   hasFiniteSupport_of_fact C _ fun _ hp => by simp [lossAtC, lossC, hp]
 
+private lemma lossAtA_of_zero {M_A i : ℝ} {A : ℕ} {p : Nat.Primes}
+    (h : A.factorization p.val = 0) : lossAtA M_A i A p = 0 := by
+  simp [lossAtA, h]
+
+private lemma lossAtJ_of_zero {M_J j : ℝ} {J : ℕ} {p : Nat.Primes}
+    (h : J.factorization p.val = 0) : lossAtJ M_J j J p = 0 := by
+  simp [lossAtJ, h]
+
+private lemma lossAtC_of_zero {C : ℕ} {p : Nat.Primes}
+    (h : C.factorization p.val = 0) : lossAtC C p = 0 := by
+  simp [lossAtC, h, lossC]
+
 lemma hex_delta : hex.delta = log 3 / 2 := by
   unfold Shape.delta Shape.e
   rw [show (4 : ℝ) - ((1 : ℕ) : ℝ) ^ 2 = 3 by norm_num, Real.log_sqrt (by norm_num)]
@@ -100,7 +112,8 @@ lemma hex_delta : hex.delta = log 3 / 2 := by
 
 private lemma jet_der_zero {p : ℕ} [Fact p.Prime] (j : Jet p) : j.D 0 = 0 := by
   have h := j.mul 0 0
-  simp only [mul_zero, zero_mul, sub_zero, norm_zero, norm_le_zero_iff] at h
+  simp only [mul_zero, PadicComplex.coe_eq, map_zero, zero_mul, sub_zero, norm_zero,
+    norm_le_zero_iff] at h
   exact h
 
 private lemma jet_two_mul_der_of_sq {p : ℕ} [Fact p.Prime] {u : PadicAlgCl p} {c d : ℝ}
@@ -160,7 +173,7 @@ private lemma jet_add_sub_err {p : ℕ} [Fact p.Prime] {x y : PadicAlgCl p}
       exact h.trans (max_le hy hx)
     have hsplit : j.D (y - x) - j.D y + j.D x =
         (j.D (y + (-x)) - j.D y - j.D (-x)) + (j.D (-x) + j.D x) := by
-      rw [sub_eq_add_neg]; ring
+      rw [sub_eq_add_neg y x]; ring
     rw [hsplit]
     exact (IsUltrametricDist.norm_add_le_max _ _).trans (max_le hsub hDneg)
 
@@ -234,10 +247,10 @@ lemma at_J_small {q : ℝ} {p : Nat.Primes} {x y : PadicAlgCl p.val} {m : ℕ}
       unfold VBound
       rw [show -(2 * (0 : ℝ) + -D) = D by ring, wronskian_ident]
       exact wronskian_bound_four
-        (vbound_unit_mul (by rw [hy0.coe]; rwa [← hy0]) h2x_bd)
-        (vbound_unit_mul (by rw [hx0.coe]; rwa [← hx0]) h2y_bd)
-        (vbound_unit_mul (by rw [h_sub.coe]; rwa [← h_sub]) (he1.trans h1_le_pD))
-        (vbound_unit_mul (by rw [h_add.coe]; rwa [← h_add]) (he2.trans h1_le_pD))
+        (vbound_unit_mul (by rw [hy0.coe]; exact hy_le1) h2x_bd)
+        (vbound_unit_mul (by rw [hx0.coe]; exact hx_eq1.le) h2y_bd)
+        (vbound_unit_mul (by rw [h_sub.coe]; exact hsub_eq1.le) (he1.trans h1_le_pD))
+        (vbound_unit_mul (by rw [h_add.coe]; exact hadd_eq1.le) (he2.trans h1_le_pD))
   have hje : JExact ((y + x) / (y - x)) (0 - 0) (0 - 0 - D) := by
     have hv : VExact p.val ((y + x) / (y - x)) (0 - 0) := h_add.div h_sub
     simpa only [sub_zero, zero_sub] using hjb.exact (by simpa using hv)
@@ -291,10 +304,10 @@ lemma at_A_small {q : ℝ} {p : Nat.Primes} {x y : PadicAlgCl p.val} {m : ℕ}
       unfold VBound
       rw [show -(2 * (0 : ℝ) + -D) = D by ring, wronskian_ident]
       exact wronskian_bound_four
-        (vbound_unit_mul (by rw [hy0.coe]; rwa [← hy0]) h2x_bd)
-        (vbound_unit_mul (by rw [hx0.coe]; rwa [← hx0]) h2y_bd)
-        (vbound_unit_mul (by rw [h_sub.coe]; rwa [← h_sub]) (he1.trans h1_le_pD))
-        (vbound_unit_mul (by rw [h_add.coe]; rwa [← h_add]) (he2.trans h1_le_pD))
+        (vbound_unit_mul (by rw [hy0.coe]; exact hy_eq1.le) h2x_bd)
+        (vbound_unit_mul (by rw [hx0.coe]; exact hx_le1) h2y_bd)
+        (vbound_unit_mul (by rw [h_sub.coe]; exact hsub_eq1.le) (he1.trans h1_le_pD))
+        (vbound_unit_mul (by rw [h_add.coe]; exact hadd_eq1.le) (he2.trans h1_le_pD))
   have hje : JExact ((y + x) / (y - x)) (0 - 0) (0 - 0 - D) := by
     have hv : VExact p.val ((y + x) / (y - x)) (0 - 0) := h_add.div h_sub
     simpa only [sub_zero, zero_sub] using hjb.exact (by simpa using hv)
@@ -342,10 +355,10 @@ private lemma int_exact (p : Nat.Primes) {A : ℕ} {X : ℤ} (hx : X.natAbs = A)
 
 private lemma int_unit_exact (p : Nat.Primes) {A : ℕ} {X : ℤ}
     (hx : X.natAbs = A) (ha : 0 < A) (hnd : ¬ p.val ∣ A) :
-    JExact (X : PadicAlgCl p.val) 0 0 := by
+    JExact (X : PadicAlgCl p.val) 0 (0 - 0) := by
   have hh := int_exact p hx ha
   rw [Nat.factorization_eq_zero_of_not_dvd hnd, Nat.cast_zero] at hh
-  exact (JBound.intCast X).exact hh.val
+  simpa using (JBound.intCast X).exact hh.val
 
 private lemma input_ge4 {p : Nat.Primes} {A : ℕ} {X : ℤ} {x : PadicAlgCl p.val}
     (hx : X.natAbs = A) (ha : 0 < A) (h4 : (4 : ℝ) ≤ A.factorization p.val) (h : x ^ 2 = X) :
@@ -355,24 +368,6 @@ private lemma input_ge4 {p : Nat.Primes} {A : ℕ} {X : ℤ} {x : PadicAlgCl p.v
   rw [← h] at hh
   rw [max_eq_right (by linarith)]
   simpa only [Nat.cast_ofNat] using hh.of_pow (two_val p)
-
-private lemma input_nonneg {p : Nat.Primes} {A : ℕ} {X : ℤ} {x : PadicAlgCl p.val}
-    (hx : X.natAbs = A) (ha : 0 < A) (h : x ^ 2 = X) :
-    JBound x 0 (-w p) := by
-  by_cases hp : p.val ∣ A
-  · have hm1 : (1 : ℝ) ≤ (A.factorization p.val : ℝ) := by
-      exact_mod_cast p.property.factorization_pos_of_dvd ha.ne' hp
-    have hh := int_exact p hx ha
-    rw [← h] at hh
-    have hof := hh.of_pow (two_val p)
-    rw [Nat.cast_ofNat] at hof
-    have h0 : 0 ≤ (A.factorization p.val : ℝ) / 2 := by linarith
-    have hd : -w p ≤ ((A.factorization p.val : ℝ) - 1) / 2 - w p := by linarith
-    exact hof.bound.mono h0 hd
-  · have hh := int_unit_exact p hx ha hp
-    rw [← h] at hh
-    have hof := hh.of_pow (two_val p)
-    simpa only [Nat.cast_ofNat, zero_div, sub_self, zero_sub] using hof.bound
 
 private lemma input_unit {p : Nat.Primes} {A : ℕ} {X : ℤ} {x : PadicAlgCl p.val}
     (hx : X.natAbs = A) (ha : 0 < A) (hnd : ¬ p.val ∣ A) (h : x ^ 2 = X) :
@@ -404,8 +399,6 @@ private lemma local_estimateQ {q M_A M_J i j : ℝ} {p : Nat.Primes}
     AtQ q p (y + x) (y - x)
       (i * A.factorization p.val + j * J.factorization p.val
         - lossAtA M_A i A p - lossAtJ M_J j J p - lossAtC C p) := by
-  have hxb := input_nonneg hX h.a_pos hx
-  have hyb := input_nonneg hY h.b_pos hy
   have hc := int_exact p (X := Y - X) (by omega) h.c_pos
   rw [Int.cast_sub, ← hy, ← hx] at hc
   by_cases pc : p.val ∣ C
@@ -415,38 +408,41 @@ private lemma local_estimateQ {q M_A M_J i j : ℝ} {p : Nat.Primes}
     have hxu := input_unit hX h.a_pos hna hx
     have hx' : VExact p.val x 0 := by simpa using hxu.jet.val
     have hxe : JExact x 0 (0 - 1) := (hxu.bound.exact hx').mono (by linarith [w_bounds p])
-    rw [hfa, hfj]
-    simp only [Nat.cast_zero, mul_zero, add_zero, lossAtA, lossAtJ, true_or, ↓reduceIte, sub_zero,
-      lossAtC, zero_sub]
+    rw [lossAtA_of_zero hfa, lossAtJ_of_zero hfj, hfa, hfj]
+    simp only [Nat.cast_zero, mul_zero, add_zero, sub_zero, zero_sub, lossAtC]
     set m := C.factorization p.val
     have hm1 : 1 ≤ m := p.property.factorization_pos_of_dvd h.c_pos.ne' pc
     by_cases hm3 : 3 ≤ m
-    · have : lossC p m = 0 := by unfold lossC; split_ifs <;> omega
-      rw [this, neg_zero]
+    · have hlc : lossC p m = 0 := by unfold lossC; split_ifs <;> first | omega | rfl
+      rw [hlc, neg_zero]
       exact at_C_ge3 (by exact_mod_cast hm3) hc hxe
     · have hm2 : m ≤ 2 := by omega
       have hp2 : p.val = 2 → m = 2 := by
         intro h2
         have hne : m ≠ 1 := by simpa [m, h2] using hC2
         omega
-      exact at_C_small hm1 hm2 hp2 hc hxe
-  -- Otherwise p ∤ C, so y + x and y - x are units.
-  rw [Nat.factorization_eq_zero_of_not_dvd pc, Nat.cast_zero, sq_sub_sq] at hc
-  have ht' := hyb.sub hxb
-  obtain ⟨hr, ht⟩ := unit_factors hc.val (hyb.add hxb).val ht'.val
-  have ht'' := ht'.exact ht
-  have hlossC : lossAtC C p = 0 := by
-    simp [lossAtC, Nat.factorization_eq_zero_of_not_dvd pc, lossC]
-  rw [hlossC, sub_zero]
+      exact at_C_small (q := q) hm1 hm2 hp2 hc hxe
+  -- Otherwise p ∤ C, so y + x and y - x are units whenever both inputs have JBound 0 (-w p).
+  have hfc : C.factorization p.val = 0 := Nat.factorization_eq_zero_of_not_dvd pc
+  rw [hfc, Nat.cast_zero, sq_sub_sq] at hc
+  have hunits (hxb : JBound x 0 (-w p)) (hyb : JBound y 0 (-w p)) :
+      VExact p.val (y + x) 0 ∧ VExact p.val (y - x) 0 ∧ JExact (y - x) 0 (-w p) := by
+    have ht' := hyb.sub hxb
+    obtain ⟨hr, ht⟩ := unit_factors hc.val (hyb.add hxb).val ht'.val
+    exact ⟨hr, ht, ht'.exact ht⟩
+  rw [lossAtC_of_zero hfc, sub_zero]
   by_cases pa : p.val ∣ A
   · have hfj : J.factorization p.val = 0 := coprime_fact_zero pa h.ab
-    rw [hfj]
-    simp only [Nat.cast_zero, mul_zero, add_zero, lossAtJ, true_or, ↓reduceIte, sub_zero]
+    have hnj : ¬ p.val ∣ J := fun hpj => p.property.not_dvd_one (h.ab.gcd_eq_one ▸ Nat.dvd_gcd pa hpj)
+    rw [lossAtJ_of_zero hfj, hfj]
+    simp only [Nat.cast_zero, mul_zero, add_zero, sub_zero]
     set m := A.factorization p.val
     have hm1 : 1 ≤ m := p.property.factorization_pos_of_dvd h.a_pos.ne' pa
     by_cases hM : M_A ≤ (m : ℝ)
     · have h4 : (4 : ℝ) ≤ (m : ℝ) := hMA.2.1.trans hM
       have ha := input_ge4 hX h.a_pos h4 hx
+      have hyu := input_unit hY h.b_pos hnj hy
+      obtain ⟨hr, ht, ht''⟩ := hunits ha.bound hyu.bound
       have near := ha.two_div ht''
       rw [show 2 * x / (y - x) = (y + x) / (y - x) - 1 by field_simp [ht.ne]; ring] at near
       have hlossA : lossAtA M_A i A p = 0 := by simp [lossAtA, m, hM]
@@ -458,7 +454,6 @@ private lemma local_estimateQ {q M_A M_J i j : ℝ} {p : Nat.Primes}
       have hg : i * (m : ℝ) - (i * (m : ℝ) + if m = 1 then (1 : ℝ) / 2 else 0) =
           -(if m = 1 then (1 : ℝ) / 2 else 0) := by ring
       rw [hg]
-      have hnj : ¬ p.val ∣ J := fun hpj => p.property.not_dvd_one (h.ab.gcd_eq_one ▸ Nat.dvd_gcd pa hpj)
       have hxsq := int_exact p hX h.a_pos
       rw [← hx] at hxsq
       have hysq := int_unit_exact p hY h.b_pos hnj
@@ -467,16 +462,18 @@ private lemma local_estimateQ {q M_A M_J i j : ℝ} {p : Nat.Primes}
         simpa [m] using hxsq.val.of_pow (by norm_num : 2 ≠ 0)
       have hy0 : VExact p.val y 0 := by
         simpa using hysq.val.of_pow (by norm_num : 2 ≠ 0)
-      exact at_A_small hm1 hx0 hxsq hy0 hysq
+      exact at_A_small (q := q) hm1 hx0 hxsq hy0 hysq
   by_cases pj : p.val ∣ J
   · have hfa : A.factorization p.val = 0 := coprime_fact_zero pj h.ab.symm
-    rw [hfa]
-    simp only [Nat.cast_zero, mul_zero, zero_add, lossAtA, true_or, ↓reduceIte, sub_zero]
+    rw [lossAtA_of_zero hfa, hfa]
+    simp only [Nat.cast_zero, mul_zero, zero_add, sub_zero]
     set m := J.factorization p.val
     have hm1 : 1 ≤ m := p.property.factorization_pos_of_dvd h.b_pos.ne' pj
     by_cases hM : M_J ≤ (m : ℝ)
     · have h4 : (4 : ℝ) ≤ (m : ℝ) := hMJ.2.1.trans hM
       have hb := input_ge4 hY h.b_pos h4 hy
+      have hxu := input_unit hX h.a_pos pa hx
+      obtain ⟨hr, ht, ht''⟩ := hunits hxu.bound hb.bound
       have hlossJ : lossAtJ M_J j J p = 0 := by simp [lossAtJ, m, hM]
       rw [hlossJ, sub_zero]
       apply activeQ hMJ hM _ hr ht
@@ -497,18 +494,20 @@ private lemma local_estimateQ {q M_A M_J i j : ℝ} {p : Nat.Primes}
         simpa using hxsq.val.of_pow (by norm_num : 2 ≠ 0)
       have hy0 : VExact p.val y ((m : ℝ) / 2) := by
         simpa [m] using hysq.val.of_pow (by norm_num : 2 ≠ 0)
-      exact at_J_small hm1 hx0 hxsq hy0 hysq
+      exact at_J_small (q := q) hm1 hx0 hxsq hy0 hysq
   -- Unmarked prime: p ∤ A * J * C.
   have hfa : A.factorization p.val = 0 := Nat.factorization_eq_zero_of_not_dvd pa
   have hfj : J.factorization p.val = 0 := Nat.factorization_eq_zero_of_not_dvd pj
   have ha := input_unit hX h.a_pos pa hx
+  have hbu := input_unit hY h.b_pos pj hy
+  obtain ⟨hr, ht, ht''⟩ := hunits ha.bound hbu.bound
   have near := ha.two_div ht''
   rw [show 2 * x / (y - x) = (y + x) / (y - x) - 1 by field_simp [ht.ne]; ring] at near
   norm_num at near
   have jet := near.add JExact.one.bound
   rw [sub_add_cancel] at jet
-  rw [hfa, hfj]
-  simp only [Nat.cast_zero, mul_zero, add_zero, lossAtA, lossAtJ, true_or, ↓reduceIte, sub_zero]
+  rw [lossAtA_of_zero hfa, lossAtJ_of_zero hfj, hfa, hfj]
+  simp only [Nat.cast_zero, mul_zero, add_zero, sub_zero]
   exact inactiveQ (jet.exact (by simpa using hr.div ht)) hr ht (le_refl (0 : ℝ))
     le_rfl (by norm_num) (by simp) (by simpa using (w_bounds p).1)
 
@@ -639,8 +638,9 @@ theorem degreeSixQ_of_global (hg : Global Shape.Local)
     · intro p σ
       simp only [map_add, map_sub]
       refine ⟨fun _ ↦ g p - hex.padMin (σ y + σ x) (σ y - σ x), fun _ ↦ ?_, by simp⟩
-      have hloc := local_estimateQ h hC2 hMA hMJ hX hY hd
-        (by rw [← map_pow, hx, map_intCast]) (by rw [← map_pow, hy, map_intCast])
+      have hxσ : (σ x) ^ 2 = (X : PadicAlgCl p.val) := by rw [← map_pow, hx, map_intCast]
+      have hyσ : (σ y) ^ 2 = (Y : PadicAlgCl p.val) := by rw [← map_pow, hy, map_intCast]
+      have hloc := local_estimateQ (p := p) h hC2 hMA hMJ hX hY hd hxσ hyσ
       have heq_arg : i * A.factorization p.val + j * J.factorization p.val
           - lA p - lJ p - lC p - hex.vd p.val - hex.padMin (σ y + σ x) (σ y - σ x) =
           g p - hex.padMin (σ y + σ x) (σ y - σ x) := by

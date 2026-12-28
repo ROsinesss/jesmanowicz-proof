@@ -127,8 +127,7 @@ lemma pyth_bounds {a b c : ℕ} (hp : PythPrim a b c) :
       nlinarith
     · have : c ≥ a + 1 := by nlinarith
       have ha_le : a ≤ 1 := by nlinarith
-      interval_cases a
-      · nlinarith
+      omega
   have hc5 : 5 ≤ c := by
     have : 25 ≤ c ^ 2 := by
       have := pyth_parity ⟨ha, hb, hc, hcop, hpyth⟩
@@ -216,24 +215,25 @@ theorem primitive_z_ge_three_K_gt_z {a b c x y z : ℕ}
     (hp : PythPrim a b c) (hz : 3 ≤ z) (heq : a ^ x + b ^ y = c ^ z) :
     z < max x y := by
   by_contra h
-  push_neg at h
+  push Not at h
   have hxz : x ≤ z := (le_max_left x y).trans h
   have hyz : y ≤ z := (le_max_right x y).trans h
   have ⟨ha3, hb3, _, _, hac, hbc⟩ := pyth_bounds hp
   have hax : a ^ x ≤ a ^ z := Nat.pow_le_pow_right (by omega) hxz
   have hby : b ^ y ≤ b ^ z := Nat.pow_le_pow_right (by omega) hyz
-  have hpow_lt : ∀ u : ℕ, u < c → u ^ z = u ^ (z - 2) * u ^ 2 := by
-    intro u _; rw [← pow_add, Nat.sub_add_cancel (by omega)]
+  have hpow_split : ∀ u : ℕ, u ^ z = u ^ (z - 2) * u ^ 2 := by
+    intro u; rw [← pow_add, Nat.sub_add_cancel (by omega)]
   have ha_lt : a ^ (z - 2) < c ^ (z - 2) := Nat.pow_lt_pow_left hac (by omega)
   have hb_lt : b ^ (z - 2) < c ^ (z - 2) := Nat.pow_lt_pow_left hbc (by omega)
   have hsum_lt : a ^ z + b ^ z < c ^ z := by
-    rw [hpow_lt a hac, hpow_lt b hbc, hpow_lt c (by omega)]
+    rw [hpow_split a, hpow_split b, hpow_split c]
     have h1 : a ^ (z - 2) * a ^ 2 < c ^ (z - 2) * a ^ 2 :=
       Nat.mul_lt_mul_of_pos_right ha_lt (by positivity)
     have h2 : b ^ (z - 2) * b ^ 2 < c ^ (z - 2) * b ^ 2 :=
       Nat.mul_lt_mul_of_pos_right hb_lt (by positivity)
-    linarith [show c ^ (z - 2) * a ^ 2 + c ^ (z - 2) * b ^ 2 = c ^ (z - 2) * (a ^ 2 + b ^ 2) by ring,
-      hp.2.2.2.2]
+    have hmul : c ^ (z - 2) * a ^ 2 + c ^ (z - 2) * b ^ 2 = c ^ (z - 2) * c ^ 2 := by
+      rw [← mul_add, hp.2.2.2.2]
+    linarith only [h1, h2, hmul]
   omega
 
 /-! ## 3. Self-contained Lifting-the-Exponent (LTE) lemmas -/
@@ -256,6 +256,17 @@ private lemma geom_sub_eq (a b : ℤ) (k : ℕ) :
       ring
     rw [hsum]
     linear_combination b * ih
+
+private lemma nat_sub_dvd_pow_sub_pow (a b k : ℕ) (hba : b ≤ a) :
+    a - b ∣ a ^ k - b ^ k := by
+  refine Int.ofNat_dvd.mp ?_
+  rw [Int.ofNat_sub hba, Int.ofNat_sub (Nat.pow_le_pow_left hba k), Nat.cast_pow, Nat.cast_pow]
+  exact ⟨_, geom_sub_eq a b k⟩
+
+private lemma sum_range_split_first (f : ℕ → ℤ) (n : ℕ) (hn : 1 ≤ n) :
+    ∑ i ∈ Finset.range n, f i = f 0 + ∑ j ∈ Finset.range (n - 1), f (j + 1) := by
+  conv_lhs => rw [show n = (n - 1) + 1 by omega, Finset.sum_range_succ']
+  rw [add_comm]
 
 private lemma geom_add_odd_eq (a b : ℤ) {k : ℕ} (hk : Odd k) :
     a ^ k + b ^ k = (a + b) * ∑ i ∈ Finset.range k, a ^ i * (-b) ^ (k - 1 - i) := by
@@ -292,13 +303,9 @@ private lemma not_dvd_geom_sub_of_not_dvd {p k : ℕ} (pp : p.Prime) {a b : ℕ}
     (hdiv : p ∣ a - b) (hba : b < a) (hpa : ¬ p ∣ a) (hpk : ¬ p ∣ k) :
     ¬ p ∣ (a ^ k - b ^ k) / (a - b) := by
   intro hpd
-  have hQ_eq : ((a ^ k - b ^ k) / (a - b) : ℤ) =
+  have hQ_eq : (((a ^ k - b ^ k) / (a - b) : ℕ) : ℤ) =
       ∑ i ∈ Finset.range k, (a : ℤ) ^ i * (b : ℤ) ^ (k - 1 - i) := by
-    have hd : a - b ∣ a ^ k - b ^ k := by
-      have hsub : ((a : ℤ) - b) ∣ (a : ℤ) ^ k - (b : ℤ) ^ k :=
-        ⟨_, geom_sub_eq a b k⟩
-      have hle : b ^ k ≤ a ^ k := Nat.pow_le_pow_left hba.le k
-      exact_mod_cast (by rwa [← Int.ofNat_sub hba.le, ← Int.ofNat_sub hle] at hsub)
+    have hd : a - b ∣ a ^ k - b ^ k := nat_sub_dvd_pow_sub_pow a b k hba.le
     have hmul : ((a : ℤ) - b) * (((a ^ k - b ^ k) / (a - b) : ℕ) : ℤ) =
         ((a : ℤ) - b) * ∑ i ∈ Finset.range k, (a : ℤ) ^ i * (b : ℤ) ^ (k - 1 - i) := by
       rw [← geom_sub_eq]
@@ -306,7 +313,7 @@ private lemma not_dvd_geom_sub_of_not_dvd {p k : ℕ} (pp : p.Prime) {a b : ℕ}
       have hm := Nat.mul_div_cancel' hd
       have hm' : (((a - b) * ((a ^ k - b ^ k) / (a - b)) : ℕ) : ℤ) = ((a ^ k - b ^ k : ℕ) : ℤ) := by
         exact_mod_cast hm
-      rw [Nat.cast_mul, Int.ofNat_sub hba.le, Int.ofNat_sub hle] at hm'
+      rw [Nat.cast_mul, Int.ofNat_sub hba.le, Int.ofNat_sub hle, Nat.cast_pow, Nat.cast_pow] at hm'
       exact hm'
     have hne : (a : ℤ) - b ≠ 0 := by omega
     exact mul_left_cancel₀ hne hmul
@@ -316,8 +323,9 @@ private lemma not_dvd_geom_sub_of_not_dvd {p k : ℕ} (pp : p.Prime) {a b : ℕ}
   rw [← hQ_eq] at hmod
   have hQ_dvd : (p : ℤ) ∣ (((a ^ k - b ^ k) / (a - b) : ℕ) : ℤ) := by exact_mod_cast hpd
   have hka : (p : ℤ) ∣ (k : ℤ) * (a : ℤ) ^ (k - 1) := by
-    have := dvd_sub hQ_dvd hmod
-    simpa using this
+    have h1 : (p : ℤ) ∣ (k : ℤ) * (a : ℤ) ^ (k - 1) := by
+      simpa using dvd_sub hQ_dvd hmod
+    exact h1
   have hka_n : p ∣ k * a ^ (k - 1) := by exact_mod_cast hka
   rcases pp.dvd_mul.mp hka_n with hk' | ha'
   · exact hpk hk'
@@ -349,16 +357,13 @@ private lemma fact_geom_sub_prime_eq_one {p : ℕ} (pp : p.Prime)
   have hQ_int : (((a ^ p - b ^ p) / d : ℕ) : ℤ) =
       ∑ j ∈ Finset.range p, (p.choose (j + 1) : ℤ) * (b : ℤ) ^ (p - (j + 1)) *
         ((p : ℤ) ^ e * (t : ℤ)) ^ j := by
-    have hd_dvd : d ∣ a ^ p - b ^ p := by
-      have hsub : ((a : ℤ) - b) ∣ (a : ℤ) ^ p - (b : ℤ) ^ p := ⟨_, geom_sub_eq a b p⟩
-      have hle : b ^ p ≤ a ^ p := Nat.pow_le_pow_left hba.le p
-      exact_mod_cast (by rwa [← Int.ofNat_sub hba.le, ← Int.ofNat_sub hle] at hsub)
+    have hd_dvd : d ∣ a ^ p - b ^ p := nat_sub_dvd_pow_sub_pow a b p hba.le
     have hle : b ^ p ≤ a ^ p := Nat.pow_le_pow_left hba.le p
     have hm : (d : ℤ) * (((a ^ p - b ^ p) / d : ℕ) : ℤ) = (a : ℤ) ^ p - (b : ℤ) ^ p := by
       have := Nat.mul_div_cancel' hd_dvd
       have h1 : ((d * ((a ^ p - b ^ p) / d) : ℕ) : ℤ) = ((a ^ p - b ^ p : ℕ) : ℤ) := by
         exact_mod_cast this
-      rw [Nat.cast_mul, Int.ofNat_sub hle] at h1
+      rw [Nat.cast_mul, Int.ofNat_sub hle, Nat.cast_pow, Nat.cast_pow] at h1
       exact h1
     have hbin : (a : ℤ) ^ p - (b : ℤ) ^ p =
         (d : ℤ) * ∑ j ∈ Finset.range p, (p.choose (j + 1) : ℤ) * (b : ℤ) ^ (p - (j + 1)) *
@@ -376,9 +381,7 @@ private lemma fact_geom_sub_prime_eq_one {p : ℕ} (pp : p.Prime)
   set Q := (a ^ p - b ^ p) / d
   have hQ_pos : 0 < Q := by
     have hlt : b ^ p < a ^ p := Nat.pow_lt_pow_left hba pp.pos.ne'
-    have hd_dvd : d ∣ a ^ p - b ^ p := by
-      have hsub : ((a : ℤ) - b) ∣ (a : ℤ) ^ p - (b : ℤ) ^ p := ⟨_, geom_sub_eq a b p⟩
-      exact_mod_cast (by rwa [← Int.ofNat_sub hba.le, ← Int.ofNat_sub hlt.le] at hsub)
+    have hd_dvd : d ∣ a ^ p - b ^ p := nat_sub_dvd_pow_sub_pow a b p hba.le
     exact Nat.div_pos (Nat.le_of_dvd (by omega) hd_dvd) hd_pos
   have hterm0 : (p.choose 1 : ℤ) * (b : ℤ) ^ (p - 1) * ((p : ℤ) ^ e * (t : ℤ)) ^ 0 =
       (p : ℤ) * (b : ℤ) ^ (p - 1) := by
@@ -395,34 +398,30 @@ private lemma fact_geom_sub_prime_eq_one {p : ℕ} (pp : p.Prime)
         have he2 : 2 ≤ e := (Nat.Prime.pow_dvd_iff_le_factorization Nat.prime_two hd_pos.ne').mp (h4 rfl)
         have hdiv_pe : (2 : ℤ) ^ 2 ∣ (2 : ℤ) ^ e := by
           exact_mod_cast Nat.pow_dvd_pow 2 he2
-        simp only [Nat.choose_self, Nat.cast_one, one_mul, Nat.sub_self, pow_zero, pow_one]
+        simp only [zero_add, Nat.choose_self, Nat.cast_one, one_mul, Nat.sub_self, pow_zero, pow_one]
         exact dvd_mul_of_dvd_left hdiv_pe _
       · have hp_odd : 3 ≤ p := by have := pp.two_le; omega
         have hp_dvd_ch : p ∣ p.choose 2 :=
           Nat.Prime.dvd_choose_self pp (by norm_num : (2 : ℕ) ≠ 0) (by omega : 2 < p)
         have h1 : (p : ℤ) ∣ (p.choose 2 : ℤ) := by exact_mod_cast hp_dvd_ch
-        have h2 : (p : ℤ) ∣ (p : ℤ) ^ e := by
-          exact_mod_cast Nat.dvd_pow_self p (by omega : e ≠ 0)
-        simp only [pow_one]
+        have h2 : (p : ℤ) ∣ (p : ℤ) ^ e := dvd_pow_self (p : ℤ) (by omega : e ≠ 0)
+        simp only [zero_add, pow_one]
         have h12 : (p : ℤ) ^ 2 ∣ (p.choose 2 : ℤ) * (p : ℤ) ^ e := by
           rw [sq]; exact mul_dvd_mul h1 h2
-        rw [show (p.choose (0 + 2) : ℤ) * (b : ℤ) ^ (p - (0 + 2)) * ((p : ℤ) ^ e * (t : ℤ)) =
+        rw [show (p.choose 2 : ℤ) * (b : ℤ) ^ (p - 2) * ((p : ℤ) ^ e * (t : ℤ)) =
           ((p.choose 2 : ℤ) * (p : ℤ) ^ e) * ((b : ℤ) ^ (p - 2) * (t : ℤ)) by ring]
         exact dvd_mul_of_dvd_left h12 _
     · have hj1 : 2 ≤ j + 1 := by omega
       have hdiv_pow : (p : ℤ) ^ 2 ∣ ((p : ℤ) ^ e) ^ (j + 1) := by
         rw [← pow_mul]
-        exact_mod_cast Nat.pow_dvd_pow p (by nlinarith : 2 ≤ e * (j + 1))
+        exact_mod_cast Nat.pow_dvd_pow p (by nlinarith only [he_ge1, hj1] : 2 ≤ e * (j + 1))
       rw [mul_pow]
       exact dvd_mul_of_dvd_right (dvd_mul_of_dvd_left hdiv_pow _) _
   have hQ_split : (Q : ℤ) = (p : ℤ) * (b : ℤ) ^ (p - 1) +
       ∑ j ∈ Finset.range (p - 1), (p.choose (j + 2) : ℤ) * (b : ℤ) ^ (p - (j + 2)) *
         ((p : ℤ) ^ e * (t : ℤ)) ^ (j + 1) := by
-    rw [hQ_int]
-    have hp_eq : p = (p - 1) + 1 := by have := pp.pos; omega
-    conv_lhs => rw [hp_eq, Finset.sum_range_succ']
-    rw [hterm0, add_comm]
-    congr 1
+    rw [hQ_int, sum_range_split_first _ p pp.pos, hterm0]
+    rfl
   have hp_dvd_Q : (p : ℤ) ∣ (Q : ℤ) := by
     rw [hQ_split]
     exact dvd_add (dvd_mul_right _ _) ((dvd_pow_self (p : ℤ) (by norm_num : 2 ≠ 0)).trans hrest_dvd)
@@ -458,16 +457,13 @@ theorem lte_sub {p k a b : ℕ} (pp : p.Prime)
       intro hd
       have := pp.factorization_pos_of_dvd hk.ne' hd
       omega
-    have hd_dvd : a - b ∣ a ^ k - b ^ k := by
-      have hsub : ((a : ℤ) - b) ∣ (a : ℤ) ^ k - (b : ℤ) ^ k := ⟨_, geom_sub_eq a b k⟩
-      have hle : b ^ k ≤ a ^ k := Nat.pow_le_pow_left hba.le k
-      exact_mod_cast (by rwa [← Int.ofNat_sub hba.le, ← Int.ofNat_sub hle] at hsub)
+    have hd_dvd : a - b ∣ a ^ k - b ^ k := nat_sub_dvd_pow_sub_pow a b k hba.le
     set Q := (a ^ k - b ^ k) / (a - b)
     have hmul : a ^ k - b ^ k = (a - b) * Q := (Nat.mul_div_cancel' hd_dvd).symm
     have hlt : b ^ k < a ^ k := Nat.pow_lt_pow_left hba hk.ne'
     have hQ_pos : 0 < Q := Nat.div_pos (Nat.le_of_dvd (by omega) hd_dvd) (by omega)
     rw [hmul, fact_mul_eq_add pp (by omega) hQ_pos.ne',
-      fact_eq_zero_of_not_dvd (not_dvd_geom_sub_of_not_dvd pp hdiv hba hpa hpk), add_zero, add_zero]
+      fact_eq_zero_of_not_dvd (not_dvd_geom_sub_of_not_dvd pp hdiv hba hpa hpk), add_zero]
   | succ m ih =>
     have hpk : p ∣ k := by
       by_contra hnp
@@ -482,25 +478,15 @@ theorem lte_sub {p k a b : ℕ} (pp : p.Prime)
       rw [fact_mul_eq_add pp pp.ne_zero hk'_pos.ne', pp.factorization_self] at hn
       omega
     have hlt_pow : b ^ k' < a ^ k' := Nat.pow_lt_pow_left hba hk'_pos.ne'
-    have hdiv_pow : p ∣ a ^ k' - b ^ k' := by
-      have hd : a - b ∣ a ^ k' - b ^ k' := by
-        have hsub : ((a : ℤ) - b) ∣ (a : ℤ) ^ k' - (b : ℤ) ^ k' := ⟨_, geom_sub_eq a b k'⟩
-        exact_mod_cast (by rwa [← Int.ofNat_sub hba.le, ← Int.ofNat_sub hlt_pow.le] at hsub)
-      exact hdiv.trans hd
-    have h4_pow : p = 2 → 4 ∣ a ^ k' - b ^ k' := by
-      intro hp2
-      have hd : a - b ∣ a ^ k' - b ^ k' := by
-        have hsub : ((a : ℤ) - b) ∣ (a : ℤ) ^ k' - (b : ℤ) ^ k' := ⟨_, geom_sub_eq a b k'⟩
-        exact_mod_cast (by rwa [← Int.ofNat_sub hba.le, ← Int.ofNat_sub hlt_pow.le] at hsub)
-      exact (h4 hp2).trans hd
+    have hdiv_pow : p ∣ a ^ k' - b ^ k' :=
+      hdiv.trans (nat_sub_dvd_pow_sub_pow a b k' hba.le)
+    have h4_pow : p = 2 → 4 ∣ a ^ k' - b ^ k' := fun hp2 =>
+      (h4 hp2).trans (nat_sub_dvd_pow_sub_pow a b k' hba.le)
     have hpa_pow : ¬ p ∣ a ^ k' := fun h => hpa (pp.dvd_of_dvd_pow h)
     have hstep : ((a ^ k') ^ p - (b ^ k') ^ p).factorization p =
         (a ^ k' - b ^ k').factorization p + 1 := by
-      have hd : a ^ k' - b ^ k' ∣ (a ^ k') ^ p - (b ^ k') ^ p := by
-        have hsub : ((a ^ k' : ℤ) - b ^ k') ∣ (a ^ k' : ℤ) ^ p - (b ^ k' : ℤ) ^ p :=
-          ⟨_, geom_sub_eq (a ^ k') (b ^ k') p⟩
-        have hle : (b ^ k') ^ p ≤ (a ^ k') ^ p := Nat.pow_le_pow_left hlt_pow.le p
-        exact_mod_cast (by rwa [← Int.ofNat_sub hlt_pow.le, ← Int.ofNat_sub hle] at hsub)
+      have hd : a ^ k' - b ^ k' ∣ (a ^ k') ^ p - (b ^ k') ^ p :=
+        nat_sub_dvd_pow_sub_pow (a ^ k') (b ^ k') p hlt_pow.le
       have hltp : (b ^ k') ^ p < (a ^ k') ^ p := Nat.pow_lt_pow_left hlt_pow pp.pos.ne'
       have hQ_pos : 0 < ((a ^ k') ^ p - (b ^ k') ^ p) / (a ^ k' - b ^ k') :=
         Nat.div_pos (Nat.le_of_dvd (by omega) hd) (by omega)
@@ -538,8 +524,8 @@ theorem lte_add_odd {p k a b : ℕ} (pp : p.Prime) (hp_odd : p ≠ 2)
       (by rw [sub_neg_eq_add]; exact_mod_cast hAB) m
     rw [← hQ_int] at hmod
     have hQ_z : (p : ℤ) ∣ (((A ^ m + B ^ m) / (A + B) : ℕ) : ℤ) := by exact_mod_cast hpd
-    have hmA : p ∣ m * A ^ (m - 1) := by
-      exact_mod_cast (by simpa using dvd_sub hQ_z hmod)
+    have hmA_z : (p : ℤ) ∣ (m : ℤ) * (A : ℤ) ^ (m - 1) := by simpa using dvd_sub hQ_z hmod
+    have hmA : p ∣ m * A ^ (m - 1) := by exact_mod_cast hmA_z
     rcases pp.dvd_mul.mp hmA with h | h
     · exact hpm h
     · exact hpA (pp.dvd_of_dvd_pow h)
@@ -583,27 +569,24 @@ theorem lte_add_odd {p k a b : ℕ} (pp : p.Prime) (hp_odd : p ≠ 2)
       · subst hj0
         have hp_dvd_ch : (p : ℤ) ∣ (p.choose 2 : ℤ) := by
           exact_mod_cast Nat.Prime.dvd_choose_self pp (by norm_num : (2 : ℕ) ≠ 0) (by omega : 2 < p)
-        have h2 : (p : ℤ) ∣ (p : ℤ) ^ e := by
-          exact_mod_cast Nat.dvd_pow_self p (by omega : e ≠ 0)
+        have h2 : (p : ℤ) ∣ (p : ℤ) ^ e := dvd_pow_self (p : ℤ) (by omega : e ≠ 0)
         have h12 : (p : ℤ) ^ 2 ∣ (p.choose 2 : ℤ) * (p : ℤ) ^ e := by
           rw [sq]; exact mul_dvd_mul hp_dvd_ch h2
-        simp only [pow_one]
-        rw [show (p.choose (0 + 2) : ℤ) * (-(B : ℤ)) ^ (p - (0 + 2)) * ((p : ℤ) ^ e * (t : ℤ)) =
+        simp only [zero_add, pow_one]
+        rw [show (p.choose 2 : ℤ) * (-(B : ℤ)) ^ (p - 2) * ((p : ℤ) ^ e * (t : ℤ)) =
           ((p.choose 2 : ℤ) * (p : ℤ) ^ e) * ((-(B : ℤ)) ^ (p - 2) * (t : ℤ)) by ring]
         exact dvd_mul_of_dvd_left h12 _
-      · have hdiv_pow : (p : ℤ) ^ 2 ∣ ((p : ℤ) ^ e) ^ (j + 1) := by
+      · have hj1 : 2 ≤ j + 1 := by omega
+        have hdiv_pow : (p : ℤ) ^ 2 ∣ ((p : ℤ) ^ e) ^ (j + 1) := by
           rw [← pow_mul]
-          exact_mod_cast Nat.pow_dvd_pow p (by nlinarith : 2 ≤ e * (j + 1))
+          exact_mod_cast Nat.pow_dvd_pow p (by nlinarith only [he_ge1, hj1] : 2 ≤ e * (j + 1))
         rw [mul_pow]
         exact dvd_mul_of_dvd_right (dvd_mul_of_dvd_left hdiv_pow _) _
     have hQ_split : (Q : ℤ) = (p : ℤ) * (-(B : ℤ)) ^ (p - 1) +
         ∑ j ∈ Finset.range (p - 1), (p.choose (j + 2) : ℤ) * (-(B : ℤ)) ^ (p - (j + 2)) *
           ((p : ℤ) ^ e * (t : ℤ)) ^ (j + 1) := by
-      rw [hQ_int]
-      have hp_eq : p = (p - 1) + 1 := by omega
-      conv_lhs => rw [hp_eq, Finset.sum_range_succ']
-      simp only [Nat.choose_one_right, pow_zero, mul_one]
-      rw [add_comm]
+      rw [hQ_int, sum_range_split_first _ p pp.pos]
+      simp only [zero_add, Nat.choose_one_right, pow_zero, mul_one]
     have hp_dvd_Q : (p : ℤ) ∣ (Q : ℤ) := by
       rw [hQ_split]
       exact dvd_add (dvd_mul_right _ _) ((dvd_pow_self (p : ℤ) (by norm_num : 2 ≠ 0)).trans hrest_dvd)
@@ -615,10 +598,10 @@ theorem lte_add_odd {p k a b : ℕ} (pp : p.Prime) (hp_odd : p ≠ 2)
         rw [sq] at hpb
         exact (mul_dvd_mul_iff_left (by exact_mod_cast pp.ne_zero)).mp hpb
       have hpB : p ∣ B := by
-        have h1 : (p : ℤ) ∣ (B : ℤ) ^ (p - 1) := by
-          have := (Prime.dvd_pow_iff_dvd (by exact_mod_cast pp.int_prime) (by omega : p - 1 ≠ 0)).mp hp_dvd_bpow
-          exact dvd_pow (by simpa using this) (by omega : p - 1 ≠ 0)
-        exact pp.dvd_of_dvd_pow (by exact_mod_cast h1)
+        have hp_int : Prime (p : ℤ) := Int.prime_iff_natAbs_prime.mpr pp
+        have h1 : (p : ℤ) ∣ -(B : ℤ) :=
+          (hp_int.dvd_pow_iff_dvd (by omega : p - 1 ≠ 0)).mp hp_dvd_bpow
+        exact Int.ofNat_dvd.mp (dvd_neg.mp h1)
       have hpA' : p ∣ A := by
         have := Nat.dvd_sub hAB hpB
         simpa [Nat.add_sub_cancel] using this
@@ -637,7 +620,7 @@ theorem lte_add_odd {p k a b : ℕ} (pp : p.Prime) (hp_odd : p ≠ 2)
     set Q := (a ^ k + b ^ k) / (a + b)
     have hQ_pos : 0 < Q := Nat.div_pos (Nat.le_of_dvd (by positivity) hd) (by omega)
     rw [(Nat.mul_div_cancel' hd).symm, fact_mul_eq_add pp (by omega) hQ_pos.ne',
-      fact_eq_zero_of_not_dvd (hstep_not_dvd a b k hk ha hb hdiv hpa hpk), add_zero, add_zero]
+      fact_eq_zero_of_not_dvd (hstep_not_dvd a b k hk ha hb hdiv hpa hpk), add_zero]
   | succ m ih =>
     have hpk : p ∣ k := by
       by_contra hnp
@@ -719,22 +702,26 @@ private lemma step3_x_eq_y_gt_z {a b c n x z : ℕ}
     pp.dvd_of_dvd_pow (hpd.trans hdvd_c)
   by_cases hx2 : x = 2
   · subst hx2
+    have hz1 : z = 1 := by omega
+    subst hz1
     rw [hp.2.2.2.2] at hcancel
-    have : 2 ≤ z := by
-      have : c ^ 2 ≤ c ^ z := by nlinarith [Nat.pow_le_pow_right (by omega : 1 ≤ c) (show 2 ≤ 2 from le_rfl)]
-      exact (Nat.pow_le_pow_iff_right (by omega : 1 < c)).mp (by
-        have hpos : 1 ≤ n ^ (2 - z) := Nat.one_le_pow _ _ (by omega)
-        nlinarith)
-    omega
+    simp only [pow_one, Nat.reduceSub] at hcancel
+    nlinarith only [hcancel, hc5, hn]
   -- Rule out odd x and 4 ∣ x using a prime p ∣ a^x + b^x.
-  have hgt1 : 1 < a ^ x + b ^ x := by nlinarith [Nat.one_le_pow x a (by omega)]
+  have hgt1 : 1 < a ^ x + b ^ x := by
+    have hax : 1 ≤ a ^ x := Nat.one_le_pow x a (by omega)
+    have hbx : 1 ≤ b ^ x := Nat.one_le_pow x b (by omega)
+    have hax2 : 3 ≤ a ^ x := calc 3 ≤ a := ha3
+      _ = a ^ 1 := (pow_one a).symm
+      _ ≤ a ^ x := Nat.pow_le_pow_right (by omega) (by omega)
+    omega
   obtain ⟨p, pp, hpd⟩ := Nat.exists_prime_and_dvd hgt1.ne'
   have hpc : p ∣ c := hprime_dvd_c p pp hpd
   have hp5 : 5 ≤ p := pyth_odd_prime_ge_five hp pp hpc
   have hpa : ¬ p ∣ a := fun h => pp.not_dvd_one (hac.gcd_eq_one ▸ Nat.dvd_gcd h hpc)
   have hpb : ¬ p ∣ b := fun h => pp.not_dvd_one (hbc.gcd_eq_one ▸ Nat.dvd_gcd h hpc)
   have ha2_eq : (a : ℤ) ^ 2 ≡ -(b : ℤ) ^ 2 [ZMOD (p : ℤ)] := by
-    change (p : ℤ) ∣ -(b : ℤ) ^ 2 - (a : ℤ) ^ 2
+    rw [Int.modEq_iff_dvd]
     rw [show -(b : ℤ) ^ 2 - (a : ℤ) ^ 2 = -((a : ℤ) ^ 2 + (b : ℤ) ^ 2) by ring,
       show (a : ℤ) ^ 2 + (b : ℤ) ^ 2 = (c : ℤ) ^ 2 by exact_mod_cast hp.2.2.2.2]
     exact (dvd_pow (by exact_mod_cast hpc) (by norm_num : 2 ≠ 0)).neg_right
@@ -743,23 +730,22 @@ private lemma step3_x_eq_y_gt_z {a b c n x z : ℕ}
     have hx_eq : k + k = 2 * k := by ring
     rw [hx_eq, pow_mul, pow_mul] at hpd
     rcases Nat.even_or_odd k with ⟨m, rfl⟩ | hk_odd
-    · -- 4 ∣ x: a^(2*(2m)) + b^(2*(2m)) ≡ 2 * b^(4m) (mod p), impossible.
-      have hmod : (a : ℤ) ^ (2 * (m + m)) + (b : ℤ) ^ (2 * (m + m)) ≡
-          2 * (b : ℤ) ^ (2 * (m + m)) [ZMOD (p : ℤ)] := by
-        rw [show 2 * (m + m) = 2 * (2 * m) by ring, pow_mul, pow_mul]
+    · -- 4 ∣ x: a^(2*(2m)) + b^(2*(2m)) ≡ 2 * b^(2*(2m)) (mod p), impossible.
+      have hmod : (a : ℤ) ^ (2 * (2 * m)) + (b : ℤ) ^ (2 * (2 * m)) ≡
+          2 * (b : ℤ) ^ (2 * (2 * m)) [ZMOD (p : ℤ)] := by
+        rw [pow_mul, pow_mul]
         have h1 := ha2_eq.pow (2 * m)
         rw [show (-(b : ℤ) ^ 2) ^ (2 * m) = ((b : ℤ) ^ 2) ^ (2 * m) by
           rw [pow_mul, neg_sq, ← pow_mul]] at h1
         have := h1.add (Int.ModEq.refl (((b : ℤ) ^ 2) ^ (2 * m)))
         simpa [two_mul] using this
-      have h0 : (p : ℤ) ∣ (a : ℤ) ^ (2 * (m + m)) + (b : ℤ) ^ (2 * (m + m)) := by
-        rw [show 2 * (m + m) = 2 * (m + m) from rfl, pow_mul, pow_mul]
+      have h0 : (p : ℤ) ∣ (a : ℤ) ^ (2 * (2 * m)) + (b : ℤ) ^ (2 * (2 * m)) := by
+        rw [show 2 * (2 * m) = 2 * (m + m) by ring, pow_mul, pow_mul]
         exact_mod_cast hpd
-      have h2b : p ∣ 2 * b ^ (2 * (m + m)) := by
-        have hdiff : (p : ℤ) ∣ 2 * (b : ℤ) ^ (2 * (m + m)) - ((a : ℤ) ^ (2 * (m + m)) + (b : ℤ) ^ (2 * (m + m))) := hmod
-        have h1 : (p : ℤ) ∣ 2 * (b : ℤ) ^ (2 * (m + m)) := by
-          have := dvd_add hdiff h0
-          simpa using this
+      have h2b : p ∣ 2 * b ^ (2 * (2 * m)) := by
+        have hdiff := Int.modEq_iff_dvd.mp hmod
+        have h1 : (p : ℤ) ∣ 2 * (b : ℤ) ^ (2 * (2 * m)) := by
+          simpa using dvd_add hdiff h0
         exact_mod_cast h1
       rcases pp.dvd_mul.mp h2b with h2 | hb'
       · have := Nat.le_of_dvd (by norm_num) h2; omega
@@ -800,8 +786,13 @@ private lemma step3_x_eq_y_gt_z {a b c n x z : ℕ}
           · have ihr := ih (by omega)
             rw [Nat.add_sub_cancel, show r = (r - 1) + 1 by omega, pow_succ]
             have hstep : (r + 1) * 2 ^ (r + 1) ≤ 4 * (r * 2 ^ r) := by
-              rw [pow_succ]; nlinarith
-            have h25 : 4 * (r * 2 ^ r) < 25 * 25 ^ (r - 1) := by nlinarith
+              rw [pow_succ']
+              have hr2 : r + 1 ≤ 2 * r := by omega
+              calc (r + 1) * (2 * 2 ^ r) ≤ (2 * r) * (2 * 2 ^ r) := Nat.mul_le_mul_right _ hr2
+                _ = 4 * (r * 2 ^ r) := by ring
+            have h25 : 4 * (r * 2 ^ r) < 25 * 25 ^ (r - 1) := by
+              calc 4 * (r * 2 ^ r) < 4 * 25 ^ (r - 1) := Nat.mul_lt_mul_of_pos_left ihr (by norm_num)
+                _ ≤ 25 * 25 ^ (r - 1) := Nat.mul_le_mul_right _ (by norm_num)
             calc (r + 1) * 2 ^ (r + 1) ≤ 4 * (r * 2 ^ r) := hstep
               _ < 25 * 25 ^ (r - 1) := h25
               _ = 25 ^ r := by rw [← pow_succ, show r - 1 + 1 = r by omega]
@@ -828,7 +819,13 @@ private lemma step3_x_eq_y_gt_z {a b c n x z : ℕ}
         rw [← h2]
         exact Nat.mul_le_mul_right _ h1
       have hbad : k * 2 ^ k < 25 ^ (k - 1) := hgrowth k hk3
-      nlinarith [Nat.mul_le_mul_left (2 ^ k) hle_kc2]
+      have hchain : c ^ (2 * k) < (k * 2 ^ k) * c ^ 2 := by
+        calc c ^ (2 * k) < 2 ^ k * ((a ^ 2) ^ k + (b ^ 2) ^ k) := hpow_gt
+          _ ≤ 2 ^ k * (k * c ^ 2) := Nat.mul_le_mul_left _ hle_kc2
+          _ = (k * 2 ^ k) * c ^ 2 := by ring
+      have hup : (k * 2 ^ k) * c ^ 2 < 25 ^ (k - 1) * c ^ 2 :=
+        Nat.mul_lt_mul_of_pos_right hbad (by positivity)
+      omega
   · -- x = 2 * k + 1 odd: a^(2k+1) + b^(2k+1) ≡ ((-1)^k * a + b) * b^(2k) (mod p).
     have hmod : (a : ℤ) ^ (2 * k + 1) + (b : ℤ) ^ (2 * k + 1) ≡
         ((-1 : ℤ) ^ k * (a : ℤ) + (b : ℤ)) * (b : ℤ) ^ (2 * k) [ZMOD (p : ℤ)] := by
@@ -846,15 +843,13 @@ private lemma step3_x_eq_y_gt_z {a b c n x z : ℕ}
       rwa [he1, he2] at h3
     have h0 : (p : ℤ) ∣ (a : ℤ) ^ (2 * k + 1) + (b : ℤ) ^ (2 * k + 1) := by exact_mod_cast hpd
     have hmul0 : (p : ℤ) ∣ ((-1 : ℤ) ^ k * (a : ℤ) + (b : ℤ)) * (b : ℤ) ^ (2 * k) := by
-      have hdiff : (p : ℤ) ∣ ((-1 : ℤ) ^ k * (a : ℤ) + (b : ℤ)) * (b : ℤ) ^ (2 * k) -
-          ((a : ℤ) ^ (2 * k + 1) + (b : ℤ) ^ (2 * k + 1)) := hmod
-      have := dvd_add hdiff h0
-      simpa using this
-    rcases (Prime.dvd_mul (by exact_mod_cast pp.int_prime)).mp hmul0 with hs | hb'
+      have hdiff := Int.modEq_iff_dvd.mp hmod
+      simpa using dvd_add hdiff h0
+    rcases (Prime.dvd_mul (Int.prime_iff_natAbs_prime.mpr pp)).mp hmul0 with hs | hb'
     · -- (-1)^k * a ≡ -b (mod p) ⇒ a^2 ≡ b^2 (mod p) ⇒ 2 * b^2 ≡ 0 (mod p).
       have hsq : (a : ℤ) ^ 2 ≡ (b : ℤ) ^ 2 [ZMOD (p : ℤ)] := by
         have h1 : (-1 : ℤ) ^ k * (a : ℤ) ≡ -(b : ℤ) [ZMOD (p : ℤ)] := by
-          change (p : ℤ) ∣ -(b : ℤ) - (-1 : ℤ) ^ k * (a : ℤ)
+          rw [Int.modEq_iff_dvd]
           rw [show -(b : ℤ) - (-1 : ℤ) ^ k * (a : ℤ) = -((-1 : ℤ) ^ k * (a : ℤ) + (b : ℤ)) by ring]
           exact hs.neg_right
         have h2 := h1.pow 2
@@ -866,9 +861,8 @@ private lemma step3_x_eq_y_gt_z {a b c n x z : ℕ}
         have hc2 : (p : ℤ) ∣ (a : ℤ) ^ 2 + (b : ℤ) ^ 2 := by
           rw [show (a : ℤ) ^ 2 + (b : ℤ) ^ 2 = (c : ℤ) ^ 2 by exact_mod_cast hp.2.2.2.2]
           exact dvd_pow (by exact_mod_cast hpc) (by norm_num)
-        have hdiff : (p : ℤ) ∣ (b : ℤ) ^ 2 - (a : ℤ) ^ 2 := hsq
-        have := dvd_add hc2 hdiff
-        simpa [two_mul] using this
+        have hdiff := Int.modEq_iff_dvd.mp hsq
+        simpa [two_mul] using dvd_add hc2 hdiff
       have h2b2_n : p ∣ 2 * b ^ 2 := by exact_mod_cast h2b2
       rcases pp.dvd_mul.mp h2b2_n with h2 | hb''
       · have := Nat.le_of_dvd (by norm_num) h2; omega
@@ -935,7 +929,7 @@ private lemma step4_u_eq_z_lt_v {U V c n y z : ℕ}
     have h2_cU : 2 ∣ c - U := Nat.dvd_of_mod_eq_zero (by omega)
     have h2_cpU : 2 ∣ c + U := Nat.dvd_of_mod_eq_zero (by omega)
     by_cases h4_sub : 4 ∣ c - U
-    · have hlte := lte_sub Nat.prime_two (by omega) (by omega) hUc h2_cU hp_not_c (fun _ => h4_sub)
+    · have hlte := lte_sub (k := z) Nat.prime_two (by omega) (by omega) hUc h2_cU hp_not_c (fun _ => h4_sub)
       have hv_cpU : (c + U).factorization 2 = 1 := by
         have h1 : (c + U) % 4 = 2 := by
           have := Nat.mod_eq_zero_of_dvd h4_sub
@@ -952,8 +946,10 @@ private lemma step4_u_eq_z_lt_v {U V c n y z : ℕ}
           Finsupp.smul_apply, smul_eq_mul] at this
         exact this
       have hbad : 2 * z - 1 ≤ z.factorization 2 := by
-        have h1 : (z - 1) * V.factorization 2 + 1 ≤ z.factorization 2 := by nlinarith
-        nlinarith
+        have hy_ge : z + 1 ≤ y := by omega
+        have h1 : (z - 1) * V.factorization 2 + 1 ≤ z.factorization 2 := by
+          nlinarith only [hfact_le, hlte, hv_cpU, hv_V2, hy_ge]
+        nlinarith only [h1, hVp_ge2, hz3]
       have hpow_le : 2 ^ z.factorization 2 ≤ z :=
         Nat.le_of_dvd (by omega) (Nat.ordProj_dvd z 2)
       have hgt := two_pow_gt_double (by omega : 1 ≤ z)
@@ -982,7 +978,9 @@ private lemma step4_u_eq_z_lt_v {U V c n y z : ℕ}
           rw [show k + k = 2 * k by ring, fact_mul_eq_add Nat.prime_two (by norm_num) hk_pos.ne',
             Nat.prime_two.factorization_self]
           omega
-        have hbad : 2 * (k + k) - 1 ≤ (k + k).factorization 2 := by nlinarith
+        have hbad : 2 * (k + k) - 1 ≤ (k + k).factorization 2 := by
+          have hy_ge : k + k + 1 ≤ y := by omega
+          nlinarith only [hfact_le, hVp_ge2, hy_ge, hkz]
         have hpow_le : 2 ^ (k + k).factorization 2 ≤ k + k :=
           Nat.le_of_dvd (by omega) (Nat.ordProj_dvd (k + k) 2)
         have hgt := two_pow_gt_double (by omega : 1 ≤ k + k)
@@ -993,10 +991,7 @@ private lemma step4_u_eq_z_lt_v {U V c n y z : ℕ}
           intro h2Q
           have hQ_eq : (((c ^ z - U ^ z) / (c - U) : ℕ) : ℤ) =
               ∑ i ∈ Finset.range z, (c : ℤ) ^ i * (U : ℤ) ^ (z - 1 - i) := by
-            have hd : c - U ∣ c ^ z - U ^ z := by
-              have hsub : ((c : ℤ) - U) ∣ (c : ℤ) ^ z - (U : ℤ) ^ z := ⟨_, geom_sub_eq c U z⟩
-              have hle : U ^ z ≤ c ^ z := Nat.pow_le_pow_left hUc.le z
-              exact_mod_cast (by rwa [← Int.ofNat_sub hUc.le, ← Int.ofNat_sub hle] at hsub)
+            have hd : c - U ∣ c ^ z - U ^ z := nat_sub_dvd_pow_sub_pow c U z hUc.le
             have hle : U ^ z ≤ c ^ z := Nat.pow_le_pow_left hUc.le z
             have hmul : ((c : ℤ) - U) * (((c ^ z - U ^ z) / (c - U) : ℕ) : ℤ) =
                 ((c : ℤ) - U) * ∑ i ∈ Finset.range z, (c : ℤ) ^ i * (U : ℤ) ^ (z - 1 - i) := by
@@ -1004,21 +999,19 @@ private lemma step4_u_eq_z_lt_v {U V c n y z : ℕ}
               have := Nat.mul_div_cancel' hd
               have h1 : (((c - U) * ((c ^ z - U ^ z) / (c - U)) : ℕ) : ℤ) = ((c ^ z - U ^ z : ℕ) : ℤ) := by
                 exact_mod_cast this
-              rw [Nat.cast_mul, Int.ofNat_sub hUc.le, Int.ofNat_sub hle] at h1
+              rw [Nat.cast_mul, Int.ofNat_sub hUc.le, Int.ofNat_sub hle, Nat.cast_pow, Nat.cast_pow] at h1
               exact h1
             exact mul_left_cancel₀ (by omega) hmul
           have hmod := geom_sub_mod_dvd (p := 2) (a := (c : ℤ)) (b := (U : ℤ))
             (by rw [← Int.ofNat_sub hUc.le]; exact_mod_cast h2_cU) z
           rw [← hQ_eq] at hmod
-          have hzc : 2 ∣ z * c ^ (z - 1) := by
-            exact_mod_cast (by simpa using dvd_sub (by exact_mod_cast h2Q : (2 : ℤ) ∣ _) hmod)
+          have hzc_z : (2 : ℤ) ∣ (z : ℤ) * (c : ℤ) ^ (z - 1) := by
+            simpa using dvd_sub (by exact_mod_cast h2Q : (2 : ℤ) ∣ _) hmod
+          have hzc : 2 ∣ z * c ^ (z - 1) := by exact_mod_cast hzc_z
           rcases Nat.prime_two.dvd_mul.mp hzc with hz2' | hc'
           · exact Nat.not_even_iff_odd.mpr hz_odd (even_iff_two_dvd.mpr hz2')
           · exact hp_not_c (Nat.prime_two.dvd_of_dvd_pow hc')
-        have hd : c - U ∣ c ^ z - U ^ z := by
-          have hsub : ((c : ℤ) - U) ∣ (c : ℤ) ^ z - (U : ℤ) ^ z := ⟨_, geom_sub_eq c U z⟩
-          have hle : U ^ z ≤ c ^ z := Nat.pow_le_pow_left hUc.le z
-          exact_mod_cast (by rwa [← Int.ofNat_sub hUc.le, ← Int.ofNat_sub hle] at hsub)
+        have hd : c - U ∣ c ^ z - U ^ z := nat_sub_dvd_pow_sub_pow c U z hUc.le
         have hltz : U ^ z < c ^ z := Nat.pow_lt_pow_left hUc (by omega)
         have hQ_pos : 0 < (c ^ z - U ^ z) / (c - U) :=
           Nat.div_pos (Nat.le_of_dvd (by omega) hd) (by omega)
@@ -1050,7 +1043,9 @@ private lemma step4_u_eq_z_lt_v {U V c n y z : ℕ}
         exact this
       have hlte := lte_sub pp (by omega) (by omega) hUc hp_cU hp_not_c (fun h => absurd h hp2)
       rw [hlte, hfact_cU] at hfact_le
-      have hbad : z - 1 ≤ z.factorization p := by nlinarith
+      have hbad : z - 1 ≤ z.factorization p := by
+        have hy_ge : z + 1 ≤ y := by omega
+        nlinarith only [hfact_le, hVp_ge1, hy_ge]
       have hpow_le : p ^ z.factorization p ≤ z := Nat.le_of_dvd (by omega) (Nat.ordProj_dvd z p)
       have h3le : 3 ^ (z - 1) ≤ p ^ z.factorization p :=
         (Nat.pow_le_pow_left hp3 _).trans (Nat.pow_le_pow_right pp.pos hbad)
@@ -1067,7 +1062,9 @@ private lemma step4_u_eq_z_lt_v {U V c n y z : ℕ}
         have hkz : k.factorization p ≤ (k + k).factorization p := by
           rw [show k + k = 2 * k by ring, fact_mul_eq_add pp (by norm_num) hk_pos.ne']
           omega
-        have hbad : k + k - 1 ≤ (k + k).factorization p := by nlinarith
+        have hbad : k + k - 1 ≤ (k + k).factorization p := by
+          have hy_ge : k + k + 1 ≤ y := by omega
+          nlinarith only [hfact_le, hVp_ge1, hy_ge, hkz]
         have hpow_le : p ^ (k + k).factorization p ≤ k + k :=
           Nat.le_of_dvd (by omega) (Nat.ordProj_dvd (k + k) p)
         have h3le : 3 ^ (k + k - 1) ≤ p ^ (k + k).factorization p :=
@@ -1078,19 +1075,19 @@ private lemma step4_u_eq_z_lt_v {U V c n y z : ℕ}
         have hp_sub : p ∣ c ^ z - U ^ z := (dvd_pow hpV (by omega : y ≠ 0)).trans hVdvd
         have hmod : (c : ℤ) ^ z - (U : ℤ) ^ z ≡ -2 * (U : ℤ) ^ z [ZMOD (p : ℤ)] := by
           have hcU : (c : ℤ) ≡ -(U : ℤ) [ZMOD (p : ℤ)] := by
-            change (p : ℤ) ∣ -(U : ℤ) - (c : ℤ)
+            rw [Int.modEq_iff_dvd]
             rw [show -(U : ℤ) - (c : ℤ) = -((c : ℤ) + U) by ring]
             exact (by exact_mod_cast hp_cpU : (p : ℤ) ∣ (c : ℤ) + U).neg_right
           have h1 := (hcU.pow z).sub (Int.ModEq.refl ((U : ℤ) ^ z))
           rw [hz_odd.neg_pow] at h1
           simpa [show -(U : ℤ) ^ z - (U : ℤ) ^ z = -2 * (U : ℤ) ^ z by ring] using h1
         have h0 : (p : ℤ) ∣ (c : ℤ) ^ z - (U : ℤ) ^ z := by
-          rw [← Int.ofNat_sub (Nat.pow_le_pow_left hUc.le z)]; exact_mod_cast hp_sub
+          have h1 : (p : ℤ) ∣ ((c ^ z - U ^ z : ℕ) : ℤ) := by exact_mod_cast hp_sub
+          rwa [Int.ofNat_sub (Nat.pow_le_pow_left hUc.le z), Nat.cast_pow, Nat.cast_pow] at h1
         have h2U : p ∣ 2 * U ^ z := by
-          have hdiff : (p : ℤ) ∣ -2 * (U : ℤ) ^ z - ((c : ℤ) ^ z - (U : ℤ) ^ z) := hmod
+          have hdiff := Int.modEq_iff_dvd.mp hmod
           have h1 : (p : ℤ) ∣ -2 * (U : ℤ) ^ z := by
-            have := dvd_add hdiff h0
-            simpa using this
+            simpa using dvd_add hdiff h0
           exact_mod_cast (by simpa [neg_mul] using h1.neg_right)
         rcases pp.dvd_mul.mp h2U with h2 | hU'
         · have := Nat.le_of_dvd (by norm_num) h2; omega
@@ -1146,8 +1143,9 @@ private lemma extract_factor_part (n V : ℕ) (hn : 0 < n) (hV : 0 < V)
   have hV1_pos : 0 < V1 := Finset.prod_pos fun p hp =>
     pow_pos (Nat.prime_of_mem_primeFactors (Finset.mem_filter.mp hp).1).pos _
   have hV1_dvd : V1 ∣ V := by
-    have hfull : V = ∏ p ∈ V.primeFactors, p ^ V.factorization p :=
-      (Nat.prod_primeFactors_factorization hV.ne').symm
+    have hfull : V = ∏ p ∈ V.primeFactors, p ^ V.factorization p := by
+      rw [← Nat.support_factorization]
+      exact (Nat.factorization_prod_pow_eq_self hV.ne').symm
     conv_rhs => rw [hfull]
     exact Finset.prod_dvd_prod_of_subset _ _ _ (Finset.filter_subset _ _)
   let V2 := V / V1
@@ -1157,7 +1155,7 @@ private lemma extract_factor_part (n V : ℕ) (hn : 0 < n) (hV : 0 < V)
     intro p
     rw [show V1 = ∏ q ∈ V.primeFactors.filter (· ∣ n), q ^ V.factorization q from rfl]
     rw [Nat.factorization_prod]
-    · simp only [Finset.sum_apply, Nat.factorization_pow, Finsupp.smul_apply, smul_eq_mul]
+    · simp only [Finsupp.finset_sum_apply, Nat.factorization_pow, Finsupp.smul_apply, smul_eq_mul]
       by_cases hmem : p ∈ V.primeFactors.filter (· ∣ n)
       · have pp : p.Prime := Nat.prime_of_mem_primeFactors (Finset.mem_filter.mp hmem).1
         have hpn : p ∣ n := (Finset.mem_filter.mp hmem).2
@@ -1202,6 +1200,7 @@ private lemma extract_factor_part (n V : ℕ) (hn : 0 < n) (hV : 0 < V)
 
 private lemma step9_finish {U V c n K s z : ℕ}
     (hp : PythPrim U V c) (hn : 2 ≤ n) (hs : 1 ≤ s) (hsz : s < z) (hsK : s < K)
+    (hKz_ne : K ≠ z)
     (heq : (U * n) ^ K + (V * n) ^ s = (c * n) ^ z)
     (hprime_V : ∀ p : ℕ, p.Prime → p ∣ n → p ∣ V)
     (hval_eq : ∀ p : ℕ, p.Prime → p ∣ n → s * (V.factorization p + n.factorization p) = z * n.factorization p) :
@@ -1250,26 +1249,18 @@ private lemma step9_finish {U V c n K s z : ℕ}
     exact pp.not_dvd_one (hp.2.2.2.1.gcd_eq_one ▸ Nat.dvd_gcd hpU (hprime_V p pp hpn))
   have hKz : z < K := by
     by_contra hle
-    push_neg at hle
-    have hne : K ≠ z := by
-      rintro rfl
-      have h1 : U ^ K + V2 ^ s = c ^ K :=
-        Nat.eq_of_mul_eq_mul_right (by positivity) (by linarith)
-      obtain ⟨p, pp, hpn⟩ := Nat.exists_prime_and_dvd (show n ≠ 1 by omega)
-      have := hval_eq p pp hpn
-      have : V.factorization p = 0 := by nlinarith
-      have := pp.factorization_pos_of_dvd (by omega) (hprime_V p pp hpn)
-      omega
+    push Not at hle
     have hlt : K < z := by omega
     have hpow : n ^ z = n ^ (z - K) * n ^ K := by rw [← pow_add, Nat.sub_add_cancel hlt.le]
     rw [hpow] at hsub_eq
     have hdiv : n ^ (z - K) ∣ U ^ K := by
       have h1 : U ^ K + V2 ^ s * n ^ (z - K) = c ^ z * n ^ (z - K) :=
-        Nat.eq_of_mul_eq_mul_right (by positivity) (by linarith)
+        Nat.eq_of_mul_eq_mul_right (pow_pos (by omega : 0 < n) K) (by linarith)
+      have hV2_le : V2 ^ s ≤ c ^ z :=
+        le_of_mul_le_mul_right (by omega : V2 ^ s * n ^ (z - K) ≤ c ^ z * n ^ (z - K))
+          (pow_pos (by omega : 0 < n) (z - K))
       have h2 : U ^ K = (c ^ z - V2 ^ s) * n ^ (z - K) := by
-        zify [show V2 ^ s ≤ c ^ z by
-          have : V2 ^ s * n ^ (z - K) ≤ c ^ z * n ^ (z - K) := by omega
-          exact (Nat.mul_le_mul_iff_right (by positivity)).mp this]
+        zify [hV2_le]
         linarith
       exact ⟨c ^ z - V2 ^ s, by linarith⟩
     obtain ⟨p, pp, hpn⟩ := Nat.exists_prime_and_dvd (show n ≠ 1 by omega)
@@ -1278,32 +1269,33 @@ private lemma step9_finish {U V c n K s z : ℕ}
   have hmain : U ^ K * n ^ (K - z) + V2 ^ s = c ^ z := by
     have hpow : n ^ K = n ^ (K - z) * n ^ z := by rw [← pow_add, Nat.sub_add_cancel hKz.le]
     rw [hpow] at hsub_eq
-    exact Nat.eq_of_mul_eq_mul_right (by positivity) (by linarith)
+    exact Nat.eq_of_mul_eq_mul_right (pow_pos (by omega : 0 < n) z) (by linarith)
   have hK_le : K ≤ 2 * z - 1 := by
     by_contra hgt
-    push_neg at hgt
+    push Not at hgt
     have h2z : 2 * z ≤ K := by omega
     have hU2_gt : c < U ^ 2 := by
-      have hcU : c ≥ U + 1 := by nlinarith
-      have : U ^ 2 = c ^ 2 - V ^ 2 := by have := hp.2.2.2.2; omega
-      have hV_le : V ≤ c - 1 := by omega
       have hprod : (c - V) * (c + V) = U ^ 2 := by
         zify [hVc.le]; linarith [show (U : ℤ) ^ 2 + (V : ℤ) ^ 2 = (c : ℤ) ^ 2 by exact_mod_cast hp.2.2.2.2]
-      nlinarith
+      calc c < c + V := by omega
+        _ = 1 * (c + V) := by ring
+        _ ≤ (c - V) * (c + V) := Nat.mul_le_mul_right _ (by omega)
+        _ = U ^ 2 := hprod
     have hcz_lt : c ^ z < U ^ K := by
       calc c ^ z < (U ^ 2) ^ z := Nat.pow_lt_pow_left hU2_gt (by omega)
         _ = U ^ (2 * z) := by rw [← pow_mul]
         _ ≤ U ^ K := Nat.pow_le_pow_right (by omega) h2z
-    have hn1 : 1 ≤ n ^ (K - z) := Nat.one_le_pow _ _ (by omega)
-    nlinarith
+    have hle_prod : U ^ K ≤ U ^ K * n ^ (K - z) :=
+      Nat.le_mul_of_pos_right _ (pow_pos (by omega : 0 < n) (K - z))
+    omega
   have hgcd_cond : ∀ d, d = Nat.gcd K z → 2 ≤ d → z * (d - 1) < s * d := by
     intro d hd hd2
     by_contra hle
-    push_neg at hle
+    push Not at hle
     obtain ⟨k', hk'⟩ := hd ▸ Nat.gcd_dvd_left K z
     obtain ⟨z', hz'⟩ := hd ▸ Nat.gcd_dvd_right K z
-    have hzk' : z' < k' := by nlinarith
-    have hz'_pos : 1 ≤ z' := by nlinarith
+    have hzk' : z' < k' := by nlinarith only [hk', hz', hKz]
+    have hz'_pos : 1 ≤ z' := by nlinarith only [hz', hs, hsz]
     let M := U ^ k' * n ^ (k' - z')
     have hMd : M ^ d = U ^ K * n ^ (K - z) := by
       dsimp [M]
@@ -1364,12 +1356,12 @@ theorem scaled_reduction {a b c n x y z : ℕ}
     · subst hxz
       have h1 : a ^ x + b ^ x = c ^ x := by
         rw [mul_pow, mul_pow, mul_pow] at heq
-        exact Nat.eq_of_mul_eq_mul_right (by positivity) (by linarith)
+        exact Nat.eq_of_mul_eq_mul_right (pow_pos (by omega : 0 < n) x) (by linarith)
       by_cases hx2 : x ≤ 2
       · left
         have hx_eq : x = 1 ∨ x = 2 := by omega
         rcases hx_eq with rfl | rfl
-        · exact False.elim (Reduction.primitive_z_eq_one hp.1 hp.2.1 hp.2.2.2.2 hx hx h1)
+        · exact False.elim (Reduction.primitive_z_eq_one hp.1 hp.2.1 hp.2.2.2.2 hx hx (by simpa using h1))
         · exact ⟨rfl, rfl, rfl⟩
       · exfalso
         have hlt := primitive_z_ge_three_K_gt_z hp (by omega) h1
@@ -1380,10 +1372,10 @@ theorem scaled_reduction {a b c n x y z : ℕ}
           rw [mul_pow, mul_pow, mul_pow] at heq
           have h2 : n ^ z = n ^ (z - x) * n ^ x := by rw [← pow_add, Nat.sub_add_cancel hlt.le]
           rw [h2, ← mul_assoc] at heq
-          exact Nat.eq_of_mul_eq_mul_right (by positivity) (by linarith)
+          exact Nat.eq_of_mul_eq_mul_right (pow_pos (by omega : 0 < n) x) (by linarith)
         have hle : a ^ x + b ^ x ≤ c ^ x * 2 := by
           by_cases hx1 : x = 1
-          · subst hx1; omega
+          · subst hx1; simp only [pow_one]; omega
           · have h1 : a ^ x + b ^ x ≤ c ^ x := by
               by_cases hx2 : x = 2
               · subst hx2; linarith [hp.2.2.2.2]
@@ -1391,10 +1383,17 @@ theorem scaled_reduction {a b c n x y z : ℕ}
                 have hpow_a : a ^ x = a ^ (x - 2) * a ^ 2 := by rw [← pow_add, Nat.sub_add_cancel (by omega)]
                 have hpow_b : b ^ x = b ^ (x - 2) * b ^ 2 := by rw [← pow_add, Nat.sub_add_cancel (by omega)]
                 rw [hpow_a, hpow_b, hpow_c]
-                nlinarith [Nat.pow_le_pow_left hac_lt.le (x - 2), Nat.pow_le_pow_left hbc_lt.le (x - 2), hp.2.2.2.2]
+                have h1a := Nat.mul_le_mul_right (a ^ 2) (Nat.pow_le_pow_left hac_lt.le (x - 2))
+                have h1b := Nat.mul_le_mul_right (b ^ 2) (Nat.pow_le_pow_left hbc_lt.le (x - 2))
+                calc a ^ (x - 2) * a ^ 2 + b ^ (x - 2) * b ^ 2
+                    ≤ c ^ (x - 2) * a ^ 2 + c ^ (x - 2) * b ^ 2 := Nat.add_le_add h1a h1b
+                  _ = c ^ (x - 2) * (a ^ 2 + b ^ 2) := by rw [mul_add]
+                  _ = c ^ (x - 2) * c ^ 2 := by rw [hp.2.2.2.2]
             omega
         have hge : c ^ z * 2 ≤ c ^ z * n ^ (z - x) :=
-          Nat.mul_le_mul_left _ (by have := Nat.pow_le_pow_left hn (z - x); have : 1 ≤ z - x := by omega; nlinarith)
+          Nat.mul_le_mul_left _ (calc 2 ≤ n := hn
+            _ = n ^ 1 := (pow_one n).symm
+            _ ≤ n ^ (z - x) := Nat.pow_le_pow_right (by omega) (by omega))
         have hcx_lt : c ^ x < c ^ z := Nat.pow_lt_pow_right (by omega) hlt
         omega
       · exact False.elim (step3_x_eq_y_gt_z hp hn hz hgt heq)
@@ -1434,20 +1433,18 @@ theorem scaled_reduction {a b c n x y z : ℕ}
     -- Ultrametric minimum equality: the minimum of v1, v2, v3 occurs at least twice.
     have htri : v1 = v2 ∨ v1 = v3 ∨ v2 = v3 := by
       by_contra hnone
-      push_neg at hnone
+      push Not at hnone
       obtain ⟨h12, h13, h23⟩ := hnone
-      have hdiv_eq : ∀ A B C : ℕ, A + B = C → A.factorization p < B.factorization p →
+      have hdiv_eq : ∀ A B C : ℕ, A ≠ 0 → B ≠ 0 → A + B = C → A.factorization p < B.factorization p →
           C.factorization p = A.factorization p := by
-        intro A B C hAB hlt
+        intro A B C hposA hposB hAB hlt
         by_contra hne
-        have hposA : A ≠ 0 := by rintro rfl; simp at hlt
-        have hposB : B ≠ 0 := by rintro rfl; omega
         have hposC : C ≠ 0 := by omega
         have hle : A.factorization p ≤ C.factorization p := by
           have hd : p ^ A.factorization p ∣ A + B :=
             Nat.dvd_add (Nat.ordProj_dvd A p)
               ((Nat.pow_dvd_pow p hlt.le).trans (Nat.ordProj_dvd B p))
-          rw [hAB] at hd
+          conv_rhs at hd => rw [hAB]
           exact (Nat.Prime.pow_dvd_iff_le_factorization pp hposC).mp hd
         have hgt : A.factorization p + 1 ≤ C.factorization p := by omega
         have hpdA : p ^ (A.factorization p + 1) ∣ A := by
@@ -1460,9 +1457,11 @@ theorem scaled_reduction {a b c n x y z : ℕ}
         have := (Nat.Prime.pow_dvd_iff_le_factorization pp hposA).mp hpdA
         omega
       rcases lt_or_gt_of_ne h12 with h | h
-      · have := hdiv_eq ((a * n) ^ x) ((b * n) ^ y) ((c * n) ^ z) heq (by omega)
+      · have := hdiv_eq ((a * n) ^ x) ((b * n) ^ y) ((c * n) ^ z)
+          (by positivity) (by positivity) heq (by omega)
         omega
-      · have := hdiv_eq ((b * n) ^ y) ((a * n) ^ x) ((c * n) ^ z) (by linarith) (by omega)
+      · have := hdiv_eq ((b * n) ^ y) ((a * n) ^ x) ((c * n) ^ z)
+          (by positivity) (by positivity) (by linarith) (by omega)
         omega
     -- Cannot have p ∤ a, p ∤ b, p ∤ c simultaneously.
     by_cases hpa : p ∣ a
@@ -1477,23 +1476,20 @@ theorem scaled_reduction {a b c n x y z : ℕ}
       · rw [h]; dsimp [v2]; rw [hfb, zero_add]
         have hxy' : y ≤ z := by
           by_contra hgt
-          push_neg at hgt
-          have : v3 < v2 := by dsimp [v2, v3]; rw [hfb, hfc]; nlinarith
-          have hA : ((a * n) ^ x).factorization p = v1 := h1.symm
-          have hB : ((b * n) ^ y).factorization p = v2 := h2.symm
-          have hC : ((c * n) ^ z).factorization p = v3 := h3.symm
+          push Not at hgt
+          have : v3 < v2 := by dsimp [v2, v3]; rw [hfb, hfc, zero_add, zero_add]; exact Nat.mul_lt_mul_of_pos_right hgt hen
           have hd : p ^ v2 ∣ (c * n) ^ z := by
             rw [← heq]
-            exact Nat.dvd_add (by rw [← h, hA]; exact Nat.ordProj_dvd _ p)
-              (by rw [hB]; exact Nat.ordProj_dvd _ p)
+            exact Nat.dvd_add (by rw [← h, h1]; exact Nat.ordProj_dvd _ p)
+              (by rw [h2]; exact Nat.ordProj_dvd _ p)
           have := (Nat.Prime.pow_dvd_iff_le_factorization pp (by positivity)).mp hd
           omega
         rw [min_eq_left hxy']
       · rw [h]; dsimp [v3]; rw [hfc, zero_add]
         have hzx' : z ≤ y := by
           by_contra hgt
-          push_neg at hgt
-          have : v2 < v3 := by dsimp [v2, v3]; rw [hfb, hfc]; nlinarith
+          push Not at hgt
+          have : v2 < v3 := by dsimp [v2, v3]; rw [hfb, hfc, zero_add, zero_add]; exact Nat.mul_lt_mul_of_pos_right hgt hen
           have hpd : p ^ v3 ∣ (b * n) ^ y := by
             have hd1 : p ^ v3 ∣ (c * n) ^ z := by rw [h3]; exact Nat.ordProj_dvd _ p
             have hd2 : p ^ v3 ∣ (a * n) ^ x := by rw [← h, h1]; exact Nat.ordProj_dvd _ p
@@ -1502,8 +1498,8 @@ theorem scaled_reduction {a b c n x y z : ℕ}
           have := (Nat.Prime.pow_dvd_iff_le_factorization pp (by positivity)).mp hpd
           omega
         rw [min_eq_right hzx']
-      · dsimp [v2, v3] at h; rw [hfb, hfc, zero_add, zero_add] at h
-        have := Nat.eq_of_mul_eq_mul_right (by omega) h
+      · dsimp [v2, v3] at h; rw [hfb, hfc, zero_add] at h
+        have := Nat.eq_of_mul_eq_mul_right (by omega : 0 < n.factorization p) h
         exact absurd this hyz
     by_cases hpb : p ∣ b
     · have hfa : a.factorization p = 0 := fact_eq_zero_of_not_dvd hpa
@@ -1516,8 +1512,8 @@ theorem scaled_reduction {a b c n x y z : ℕ}
       · rw [← h]; dsimp [v1]; rw [hfa, zero_add]
         have hxz' : x ≤ z := by
           by_contra hgt
-          push_neg at hgt
-          have : v3 < v1 := by dsimp [v1, v3]; rw [hfa, hfc]; nlinarith
+          push Not at hgt
+          have : v3 < v1 := by dsimp [v1, v3]; rw [hfa, hfc, zero_add, zero_add]; exact Nat.mul_lt_mul_of_pos_right hgt hen
           have hd : p ^ v1 ∣ (c * n) ^ z := by
             rw [← heq]
             exact Nat.dvd_add (by rw [h1]; exact Nat.ordProj_dvd _ p)
@@ -1525,13 +1521,13 @@ theorem scaled_reduction {a b c n x y z : ℕ}
           have := (Nat.Prime.pow_dvd_iff_le_factorization pp (by positivity)).mp hd
           omega
         rw [min_eq_left hxz']
-      · dsimp [v1, v3] at h; rw [hfa, hfc, zero_add, zero_add] at h
-        exact absurd (Nat.eq_of_mul_eq_mul_right (by omega) h) hxz
+      · dsimp [v1, v3] at h; rw [hfa, hfc, zero_add] at h
+        exact absurd (Nat.eq_of_mul_eq_mul_right (by omega : 0 < n.factorization p) h) hxz
       · rw [h]; dsimp [v3]; rw [hfc, zero_add]
         have hzx' : z ≤ x := by
           by_contra hgt
-          push_neg at hgt
-          have : v1 < v3 := by dsimp [v1, v3]; rw [hfa, hfc]; nlinarith
+          push Not at hgt
+          have : v1 < v3 := by dsimp [v1, v3]; rw [hfa, hfc, zero_add, zero_add]; exact Nat.mul_lt_mul_of_pos_right hgt hen
           have hpd : p ^ v3 ∣ (a * n) ^ x := by
             have hd1 : p ^ v3 ∣ (c * n) ^ z := by rw [h3]; exact Nat.ordProj_dvd _ p
             have hd2 : p ^ v3 ∣ (b * n) ^ y := by rw [← h, h2]; exact Nat.ordProj_dvd _ p
@@ -1547,13 +1543,13 @@ theorem scaled_reduction {a b c n x y z : ℕ}
       refine ⟨hpc, ?_⟩
       change v3 = min x y * n.factorization p
       rcases htri with h | h | h
-      · dsimp [v1, v2] at h; rw [hfa, hfb, zero_add, zero_add] at h
-        exact absurd (Nat.eq_of_mul_eq_mul_right (by omega) h) hxy
+      · dsimp [v1, v2] at h; rw [hfa, hfb, zero_add] at h
+        exact absurd (Nat.eq_of_mul_eq_mul_right (by omega : 0 < n.factorization p) h) hxy
       · rw [← h]; dsimp [v1]; rw [hfa, zero_add]
         have hxy' : x ≤ y := by
           by_contra hgt
-          push_neg at hgt
-          have : v2 < v1 := by dsimp [v1, v2]; rw [hfa, hfb]; nlinarith
+          push Not at hgt
+          have : v2 < v1 := by dsimp [v1, v2]; rw [hfa, hfb, zero_add, zero_add]; exact Nat.mul_lt_mul_of_pos_right hgt hen
           have hpd : p ^ v1 ∣ (b * n) ^ y := by
             have hd1 : p ^ v1 ∣ (c * n) ^ z := by rw [h, h3]; exact Nat.ordProj_dvd _ p
             have hd2 : p ^ v1 ∣ (a * n) ^ x := by rw [h1]; exact Nat.ordProj_dvd _ p
@@ -1565,8 +1561,8 @@ theorem scaled_reduction {a b c n x y z : ℕ}
       · rw [← h]; dsimp [v2]; rw [hfb, zero_add]
         have hyx' : y ≤ x := by
           by_contra hgt
-          push_neg at hgt
-          have : v1 < v2 := by dsimp [v1, v2]; rw [hfa, hfb]; nlinarith
+          push Not at hgt
+          have : v1 < v2 := by dsimp [v1, v2]; rw [hfa, hfb, zero_add, zero_add]; exact Nat.mul_lt_mul_of_pos_right hgt hen
           have hpd : p ^ v2 ∣ (a * n) ^ x := by
             have hd1 : p ^ v2 ∣ (c * n) ^ z := by rw [h, h3]; exact Nat.ordProj_dvd _ p
             have hd2 : p ^ v2 ∣ (b * n) ^ y := by rw [h2]; exact Nat.ordProj_dvd _ p
@@ -1597,8 +1593,8 @@ theorem scaled_reduction {a b c n x y z : ℕ}
       · simp at heq'
       · exact h
     by_contra hge
-    push_neg at hge
-    nlinarith
+    push Not at hge
+    nlinarith only [hf1, hf2, hu_pos, hge, heq']
   rcases hval_split p0 pp0 hp0n with ⟨hp0a, heq0⟩ | ⟨hp0b, heq0⟩ | ⟨hp0c, heq0⟩
   · -- x < min y z: every prime p ∣ n divides a.
     have hx_lt_min : x < min y z := hval_lt p0 pp0 hp0n x (min y z) a heq0 hp0a hp.1
@@ -1618,7 +1614,7 @@ theorem scaled_reduction {a b c n x y z : ℕ}
     -- Rule out y < z (size contradiction after dividing by n^y).
     have hzy : z < y := by
       by_contra hle
-      push_neg at hle
+      push Not at hle
       have hy_lt_z : y < z := by omega
       have hmin_eq : min y z = y := min_eq_left hy_lt_z.le
       obtain ⟨a1, a2, hamul, _, _, ha2_pos, ha1_fact⟩ :=
@@ -1644,7 +1640,7 @@ theorem scaled_reduction {a b c n x y z : ℕ}
           calc a1 ^ x * a2 ^ x * n ^ x = a2 ^ x * (a1 ^ x * n ^ x) := by ring
             _ = a2 ^ x * n ^ y := by rw [h1]
         rw [hL, h2, ← mul_assoc] at heq
-        exact Nat.eq_of_mul_eq_mul_right (by positivity) (by linarith)
+        exact Nat.eq_of_mul_eq_mul_right (pow_pos (by omega : 0 < n) y) (by linarith)
       have ha2_lt : a2 ^ x < a ^ y := by
         have ha2_le : a2 ≤ a := Nat.le_of_dvd hp.1 ⟨a1, by linarith⟩
         calc a2 ^ x ≤ a ^ x := Nat.pow_le_pow_left ha2_le x
@@ -1657,15 +1653,21 @@ theorem scaled_reduction {a b c n x y z : ℕ}
           have hpow_a : a ^ y = a ^ (y - 2) * a ^ 2 := by rw [← pow_add, Nat.sub_add_cancel (by omega)]
           have hpow_b : b ^ y = b ^ (y - 2) * b ^ 2 := by rw [← pow_add, Nat.sub_add_cancel (by omega)]
           rw [hpow_a, hpow_b, hpow_c]
-          nlinarith [Nat.pow_le_pow_left hac_lt.le (y - 2), Nat.pow_le_pow_left hbc_lt.le (y - 2), hp.2.2.2.2]
+          have h1a := Nat.mul_le_mul_right (a ^ 2) (Nat.pow_le_pow_left hac_lt.le (y - 2))
+          have h1b := Nat.mul_le_mul_right (b ^ 2) (Nat.pow_le_pow_left hbc_lt.le (y - 2))
+          calc a ^ (y - 2) * a ^ 2 + b ^ (y - 2) * b ^ 2
+              ≤ c ^ (y - 2) * a ^ 2 + c ^ (y - 2) * b ^ 2 := Nat.add_le_add h1a h1b
+            _ = c ^ (y - 2) * (a ^ 2 + b ^ 2) := by rw [mul_add]
+            _ = c ^ (y - 2) * c ^ 2 := by rw [hp.2.2.2.2]
       have hcy_lt : c ^ y < c ^ z := Nat.pow_lt_pow_right (by omega) hy_lt_z
-      have hn1 : 1 ≤ n ^ (z - y) := Nat.one_le_pow _ _ (by omega)
-      nlinarith
+      have hcz_le : c ^ z ≤ c ^ z * n ^ (z - y) :=
+        Nat.le_mul_of_pos_right _ (pow_pos (by omega : 0 < n) (z - y))
+      omega
     have hp_swap : PythPrim b a c :=
       ⟨hp.2.1, hp.1, hp.2.2.1, hp.2.2.2.1.symm, by linarith [hp.2.2.2.2]⟩
     have heq_swap : (b * n) ^ y + (a * n) ^ x = (c * n) ^ z := by linarith
     obtain ⟨V1, V2, hmul, hcop, hV1_gt, hV2_pos, hKz, hK_le, hV1_eq, hmain, hgcd_cond⟩ :=
-      step9_finish hp_swap hn hx hx_lt_z hx_lt_y heq_swap
+      step9_finish hp_swap hn hx hx_lt_z hx_lt_y hyz heq_swap
         (fun p pp hpn => (hpa_all p pp hpn).1)
         (fun p pp hpn => by simpa [min_eq_right hzy.le] using (hpa_all p pp hpn).2)
     right
@@ -1689,7 +1691,7 @@ theorem scaled_reduction {a b c n x y z : ℕ}
     -- Rule out x < z (size contradiction after dividing by n^x).
     have hzx : z < x := by
       by_contra hle
-      push_neg at hle
+      push Not at hle
       have hx_lt_z : x < z := by omega
       have hmin_eq : min x z = x := min_eq_left hx_lt_z.le
       obtain ⟨b1, b2, hbmul, _, _, hb2_pos, hb1_fact⟩ :=
@@ -1715,7 +1717,7 @@ theorem scaled_reduction {a b c n x y z : ℕ}
           calc b1 ^ y * b2 ^ y * n ^ y = b2 ^ y * (b1 ^ y * n ^ y) := by ring
             _ = b2 ^ y * n ^ x := by rw [h1]
         rw [hL, h2, ← mul_assoc] at heq
-        exact Nat.eq_of_mul_eq_mul_right (by positivity) (by linarith)
+        exact Nat.eq_of_mul_eq_mul_right (pow_pos (by omega : 0 < n) x) (by linarith)
       have hb2_lt : b2 ^ y < b ^ x := by
         have hb2_le : b2 ≤ b := Nat.le_of_dvd hp.2.1 ⟨b1, by linarith⟩
         calc b2 ^ y ≤ b ^ y := Nat.pow_le_pow_left hb2_le y
@@ -1728,12 +1730,18 @@ theorem scaled_reduction {a b c n x y z : ℕ}
           have hpow_a : a ^ x = a ^ (x - 2) * a ^ 2 := by rw [← pow_add, Nat.sub_add_cancel (by omega)]
           have hpow_b : b ^ x = b ^ (x - 2) * b ^ 2 := by rw [← pow_add, Nat.sub_add_cancel (by omega)]
           rw [hpow_a, hpow_b, hpow_c]
-          nlinarith [Nat.pow_le_pow_left hac_lt.le (x - 2), Nat.pow_le_pow_left hbc_lt.le (x - 2), hp.2.2.2.2]
+          have h1a := Nat.mul_le_mul_right (a ^ 2) (Nat.pow_le_pow_left hac_lt.le (x - 2))
+          have h1b := Nat.mul_le_mul_right (b ^ 2) (Nat.pow_le_pow_left hbc_lt.le (x - 2))
+          calc a ^ (x - 2) * a ^ 2 + b ^ (x - 2) * b ^ 2
+              ≤ c ^ (x - 2) * a ^ 2 + c ^ (x - 2) * b ^ 2 := Nat.add_le_add h1a h1b
+            _ = c ^ (x - 2) * (a ^ 2 + b ^ 2) := by rw [mul_add]
+            _ = c ^ (x - 2) * c ^ 2 := by rw [hp.2.2.2.2]
       have hcx_lt : c ^ x < c ^ z := Nat.pow_lt_pow_right (by omega) hx_lt_z
-      have hn1 : 1 ≤ n ^ (z - x) := Nat.one_le_pow _ _ (by omega)
-      nlinarith
+      have hcz_le : c ^ z ≤ c ^ z * n ^ (z - x) :=
+        Nat.le_mul_of_pos_right _ (pow_pos (by omega : 0 < n) (z - x))
+      omega
     obtain ⟨V1, V2, hmul, hcop, hV1_gt, hV2_pos, hKz, hK_le, hV1_eq, hmain, hgcd_cond⟩ :=
-      step9_finish hp hn hy hy_lt_z hy_lt_x heq
+      step9_finish hp hn hy hy_lt_z hy_lt_x hxz heq
         (fun p pp hpn => (hpb_all p pp hpn).1)
         (fun p pp hpn => by simpa [min_eq_right hzx.le] using (hpb_all p pp hpn).2)
     right
@@ -1784,7 +1792,7 @@ theorem scaled_reduction {a b c n x y z : ℕ}
       have hx_eq : n ^ x = n ^ (x - s) * n ^ s := by rw [← pow_add, Nat.sub_add_cancel (min_le_left x y)]
       have hy_eq : n ^ y = n ^ (y - s) * n ^ s := by rw [← pow_add, Nat.sub_add_cancel (min_le_right x y)]
       rw [hR, hx_eq, hy_eq, ← mul_assoc, ← mul_assoc] at heq
-      exact Nat.eq_of_mul_eq_mul_right (by positivity) (by linarith)
+      exact Nat.eq_of_mul_eq_mul_right (pow_pos (by omega : 0 < n) s) (by linarith)
     have hmax_lt_c2 : (max a b) ^ s < c2 ^ z := by
       rcases le_total a b with hab | hab
       · rw [max_eq_right hab]
@@ -1815,8 +1823,11 @@ theorem scaled_reduction {a b c n x y z : ℕ}
     have hup2 : (max a b) ^ (2 * s) < c2 ^ (2 * z) := by
       have h1 : ((max a b) ^ s) ^ 2 < (c2 ^ z) ^ 2 := Nat.pow_lt_pow_left hmax_lt_c2 (by norm_num)
       rwa [← pow_mul, ← pow_mul, mul_comm s 2, mul_comm z 2] at h1
-    have hchain : c ^ (2 * (z + 1)) < 2 ^ (z + 1) * c2 ^ (2 * z) := by nlinarith
-    have h5c2 : 5 * c2 ≤ c := by rw [← hcmul]; nlinarith
+    have hchain : c ^ (2 * (z + 1)) < 2 ^ (z + 1) * c2 ^ (2 * z) := by
+      calc c ^ (2 * (z + 1)) < 2 ^ (z + 1) * (max a b) ^ (2 * (z + 1)) := hlow
+        _ ≤ 2 ^ (z + 1) * (max a b) ^ (2 * s) := Nat.mul_le_mul_left _ hup
+        _ ≤ 2 ^ (z + 1) * c2 ^ (2 * z) := Nat.mul_le_mul_left _ hup2.le
+    have h5c2 : 5 * c2 ≤ c := by rw [← hcmul]; nlinarith only [hc1_ge5]
     have hc2_bd : 25 ^ z * c2 ^ (2 * z) ≤ c ^ (2 * z) := by
       have h1 : (5 * c2) ^ (2 * z) ≤ c ^ (2 * z) := Nat.pow_le_pow_left h5c2 (2 * z)
       rw [mul_pow, show (5 : ℕ) ^ (2 * z) = 25 ^ z by rw [pow_mul]; norm_num] at h1
@@ -1824,10 +1835,13 @@ theorem scaled_reduction {a b c n x y z : ℕ}
     have h2_le_25 : 2 ^ (z + 1) ≤ 25 ^ z * c ^ 2 := by
       have h1 : 2 ^ z ≤ 25 ^ z := Nat.pow_le_pow_left (by norm_num) z
       rw [pow_succ]
-      nlinarith
+      calc 2 ^ z * 2 ≤ 25 ^ z * 2 := Nat.mul_le_mul_right _ h1
+        _ ≤ 25 ^ z * c ^ 2 := Nat.mul_le_mul_left _ (by nlinarith only [hc5])
     have : 2 ^ (z + 1) * c2 ^ (2 * z) ≤ c ^ (2 * (z + 1)) := by
       rw [show 2 * (z + 1) = 2 * z + 2 by ring, pow_add]
-      nlinarith
+      calc 2 ^ (z + 1) * c2 ^ (2 * z) ≤ (25 ^ z * c ^ 2) * c2 ^ (2 * z) := Nat.mul_le_mul_right _ h2_le_25
+        _ = (25 ^ z * c2 ^ (2 * z)) * c ^ 2 := by ring
+        _ ≤ c ^ (2 * z) * c ^ 2 := Nat.mul_le_mul_right _ hc2_bd
     omega
 
 /-- Immediate corollary of Lemma 3.1: `z = 1` has no solution for any `n ≥ 2`. -/
@@ -1856,7 +1870,9 @@ private lemma exists_common_root {V1 n s r : ℕ}
   have hm_pow : m ^ s = n := by
     dsimp [m]
     rw [← Finset.prod_pow]
-    conv_rhs => rw [(Nat.prod_primeFactors_factorization hn.ne').symm]
+    conv_rhs =>
+      rw [← Nat.support_factorization]
+      rw [(Nat.factorization_prod_pow_eq_self hn.ne').symm]
     refine Finset.prod_congr rfl fun p _ => ?_
     rw [← pow_mul, Nat.div_mul_cancel (hs_dvd_fact p)]
   have hV1_pow : V1 = m ^ r := by
@@ -1945,17 +1961,21 @@ theorem primitive_K_eq_z_add_one_bound {U V c z s : ℕ}
       nlinarith
     have hpow : c ^ (z + 1) < (2 * U) ^ (z + 1) := Nat.pow_lt_pow_left h2U_gt (by omega)
     rw [mul_pow] at hpow
-    have hUz : U ^ (z + 1) < c ^ z := by have : 0 < V ^ s := by positivity; omega
-    have hcz : c ^ (z + 1) < 2 ^ (z + 1) * c ^ z := by nlinarith
-    rw [pow_succ] at hcz
-    have hc_lt : c < 2 ^ (z + 1) := (Nat.mul_lt_mul_right (by positivity)).mp hcz
+    have hUz : U ^ (z + 1) < c ^ z := by
+      have hpos : 0 < V ^ s := by positivity
+      omega
+    have hcz : c ^ (z + 1) < 2 ^ (z + 1) * c ^ z := by
+      calc c ^ (z + 1) < 2 ^ (z + 1) * U ^ (z + 1) := hpow
+        _ ≤ 2 ^ (z + 1) * c ^ z := Nat.mul_le_mul_left _ hUz.le
+    rw [pow_succ'] at hcz
+    have hc_lt : c < 2 ^ (z + 1) := lt_of_mul_lt_mul_right hcz (Nat.zero_le _)
     have h29 : 2 ^ (z + 1) ≤ 512 := by
       calc 2 ^ (z + 1) ≤ 2 ^ 9 := Nat.pow_le_pow_right (by norm_num) (by omega)
         _ = 512 := by norm_num
     omega
-  · push_neg at hV_small
+  · push Not at hV_small
     have hsq_mod : (U : ℤ) ^ 2 ≡ (c : ℤ) ^ 2 [ZMOD (V : ℤ)] := by
-      change (V : ℤ) ∣ (c : ℤ) ^ 2 - (U : ℤ) ^ 2
+      rw [Int.modEq_iff_dvd]
       rw [show (c : ℤ) ^ 2 - (U : ℤ) ^ 2 = (V : ℤ) ^ 2 by
         have := hp.2.2.2.2; zify at this; linarith]
       exact dvd_pow_self _ (by norm_num)
@@ -1971,8 +1991,8 @@ theorem primitive_K_eq_z_add_one_bound {U V c z s : ℕ}
         exact (hsq_mod.pow k).mul (Int.ModEq.refl _)
       have hd : (V : ℤ) ∣ (c : ℤ) ^ (k + k) * ((U : ℤ) - 1) := by
         have h1 : (V : ℤ) ∣ (c : ℤ) ^ (k + k) - (c : ℤ) ^ (k + k) * (U : ℤ) := by
-          have := dvd_add hV_dvd_sub hmod
-          simpa using this
+          have hsub := Int.modEq_iff_dvd.mp hmod
+          simpa [sub_eq_add_neg] using dvd_add hV_dvd_sub (dvd_neg.mpr hsub)
         have h2 : (c : ℤ) ^ (k + k) - (c : ℤ) ^ (k + k) * (U : ℤ) =
             -((c : ℤ) ^ (k + k) * ((U : ℤ) - 1)) := by ring
         rw [h2] at h1
@@ -1989,10 +2009,14 @@ theorem primitive_K_eq_z_add_one_bound {U V c z s : ℕ}
       have h2U_gt : c < 2 * U := by omega
       have hpow : c ^ (k + k + 1) < (2 * U) ^ (k + k + 1) := Nat.pow_lt_pow_left h2U_gt (by omega)
       rw [mul_pow] at hpow
-      have hUz : U ^ (k + k + 1) < c ^ (k + k) := by have : 0 < V ^ s := by positivity; omega
-      have hcz : c ^ (k + k + 1) < 2 ^ (k + k + 1) * c ^ (k + k) := by nlinarith
-      rw [pow_succ] at hcz
-      have hc_lt : c < 2 ^ (k + k + 1) := (Nat.mul_lt_mul_right (by positivity)).mp hcz
+      have hUz : U ^ (k + k + 1) < c ^ (k + k) := by
+        have hpos : 0 < V ^ s := by positivity
+        omega
+      have hcz : c ^ (k + k + 1) < 2 ^ (k + k + 1) * c ^ (k + k) := by
+        calc c ^ (k + k + 1) < 2 ^ (k + k + 1) * U ^ (k + k + 1) := hpow
+          _ ≤ 2 ^ (k + k + 1) * c ^ (k + k) := Nat.mul_le_mul_left _ hUz.le
+      rw [pow_succ'] at hcz
+      have hc_lt : c < 2 ^ (k + k + 1) := lt_of_mul_lt_mul_right hcz (Nat.zero_le _)
       have h29 : 2 ^ (k + k + 1) ≤ 512 := by
         calc 2 ^ (k + k + 1) ≤ 2 ^ 9 := Nat.pow_le_pow_right (by norm_num) (by omega)
           _ = 512 := by norm_num
@@ -2003,8 +2027,8 @@ theorem primitive_K_eq_z_add_one_bound {U V c z s : ℕ}
         exact hsq_mod.pow (k + 1)
       have hd : (V : ℤ) ∣ (c : ℤ) ^ (2 * k + 1) * ((c : ℤ) - 1) := by
         have h1 : (V : ℤ) ∣ (c : ℤ) ^ (2 * k + 1) - (c : ℤ) ^ (2 * k + 1) * (c : ℤ) := by
-          have := dvd_add hV_dvd_sub hmod
-          simpa using this
+          have hsub := Int.modEq_iff_dvd.mp hmod
+          simpa [sub_eq_add_neg] using dvd_add hV_dvd_sub (dvd_neg.mpr hsub)
         have h2 : (c : ℤ) ^ (2 * k + 1) - (c : ℤ) ^ (2 * k + 1) * (c : ℤ) =
             -((c : ℤ) ^ (2 * k + 1) * ((c : ℤ) - 1)) := by ring
         rw [h2] at h1
@@ -2022,20 +2046,27 @@ theorem primitive_K_eq_z_add_one_bound {U V c z s : ℕ}
           rcases Nat.eq_zero_or_pos t with rfl | h
           · simp at ht; omega
           · exact h
-        have ht_lt : t < 2 := by nlinarith
+        have ht_lt : t < 2 := by
+          by_contra hge
+          have h2 : 2 ≤ t := by omega
+          have hle : (c - 1) * 2 ≤ (c - 1) * t := Nat.mul_le_mul_left _ h2
+          omega
         have : t = 1 := by omega
         subst this; omega
       have hU2_eq : U ^ 2 = 2 * c - 1 := by
         have := hp.2.2.2.2
         zify [show 1 ≤ c by omega] at hV_eq ⊢
-        linarith
+        nlinarith only [this, hV_eq]
       have hVs_le : 5 * V ^ s ≤ c ^ (2 * k + 1) := by
         calc 5 * V ^ s ≤ c * V ^ s := Nat.mul_le_mul_right _ hc5
           _ ≤ c * c ^ (2 * k) := Nat.mul_le_mul_left _ (by
               calc V ^ s ≤ c ^ s := Nat.pow_le_pow_left hVc.le s
                 _ ≤ c ^ (2 * k) := Nat.pow_le_pow_right (by omega) (by omega))
           _ = c ^ (2 * k + 1) := by rw [← pow_succ']
-      have hU_ge : 4 * c ^ (2 * k + 1) ≤ 5 * U ^ (2 * k + 2) := by omega
+      have hU_ge : 4 * c ^ (2 * k + 1) ≤ 5 * U ^ (2 * k + 2) := by
+        have heq' : U ^ (2 * k + 2) + V ^ s = c ^ (2 * k + 1) := by
+          rwa [show 2 * k + 1 + 1 = 2 * k + 2 by ring] at heq
+        omega
       have hsq_le : 16 * c ^ (2 * (2 * k + 1)) ≤ 25 * (U ^ 2) ^ (2 * k + 2) := by
         have h1 : (4 * c ^ (2 * k + 1)) ^ 2 ≤ (5 * U ^ (2 * k + 2)) ^ 2 :=
           Nat.pow_le_pow_left hU_ge 2
@@ -2043,24 +2074,30 @@ theorem primitive_K_eq_z_add_one_bound {U V c z s : ℕ}
         have h2 : (U ^ (2 * k + 2)) ^ 2 = (U ^ 2) ^ (2 * k + 2) := by
           rw [← pow_mul, ← pow_mul, mul_comm]
         rw [← h2]
-        nlinarith
+        rw [show (4 : ℕ) ^ 2 = 16 by norm_num, show (5 : ℕ) ^ 2 = 25 by norm_num,
+          show (2 * k + 1) * 2 = 2 * (2 * k + 1) by ring] at h1
+        rw [← pow_mul]
+        exact h1
       have hU2_le : (U ^ 2) ^ (2 * k + 2) ≤ (2 * c) ^ (2 * k + 2) :=
         Nat.pow_le_pow_left (by omega) _
       rw [mul_pow] at hU2_le
       have hcmp : 16 * c ^ (2 * k) * c ^ (2 * k + 2) ≤ 25 * 2 ^ (2 * k + 2) * c ^ (2 * k + 2) := by
         have heq_p : c ^ (2 * (2 * k + 1)) = c ^ (2 * k) * c ^ (2 * k + 2) := by
           rw [← pow_add]; congr 1; ring
-        rw [← heq_p]
-        nlinarith
+        calc 16 * c ^ (2 * k) * c ^ (2 * k + 2)
+            = 16 * c ^ (2 * (2 * k + 1)) := by rw [mul_assoc, ← heq_p]
+          _ ≤ 25 * (U ^ 2) ^ (2 * k + 2) := hsq_le
+          _ ≤ 25 * (2 ^ (2 * k + 2) * c ^ (2 * k + 2)) := Nat.mul_le_mul_left _ hU2_le
+          _ = 25 * 2 ^ (2 * k + 2) * c ^ (2 * k + 2) := by ring
       have hc_bd : 16 * c ^ (2 * k) ≤ 25 * 2 ^ (2 * k + 2) :=
-        (Nat.mul_le_mul_iff_right (by positivity)).mp hcmp
+        le_of_mul_le_mul_right hcmp (pow_pos (by omega : 0 < c) _)
       have hk_ge1 : 1 ≤ k := by omega
       have h2_le : 2 ^ (2 * k + 2) = 4 * 4 ^ k := by
-        rw [pow_add, pow_mul]; norm_num
+        rw [pow_add, pow_mul]; norm_num; ring
       rw [h2_le] at hc_bd
       by_cases hk1 : k = 1
       · subst hk1
-        nlinarith
+        nlinarith only [hc_bd, hc5]
       · have hk2 : 2 ≤ k := by omega
         have hbad : 25 * 4 * 4 ^ k < 16 * 5 ^ (2 * k) := by
           have h25 : (5 : ℕ) ^ (2 * k) = 25 ^ k := by rw [pow_mul]; norm_num
@@ -2075,9 +2112,9 @@ theorem primitive_K_eq_z_add_one_bound {U V c z s : ℕ}
                 subst this; norm_num
               · have ihr := ih (by omega)
                 rw [pow_succ, pow_succ]
-                nlinarith
+                nlinarith only [ihr]
           exact this k hk2
         have h5_le : 5 ^ (2 * k) ≤ c ^ (2 * k) := Nat.pow_le_pow_left hc5 _
-        nlinarith
+        nlinarith only [hc_bd, hbad, h5_le]
 
 end Jesmanowicz.Elementary
