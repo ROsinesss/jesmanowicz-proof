@@ -49,6 +49,7 @@ inside Lean 4 in **Plan B, Package 2**:
 -/
 
 set_option autoImplicit false
+set_option maxHeartbeats 800000
 
 namespace Jesmanowicz
 
@@ -123,6 +124,179 @@ structure FiniteCertificates : Prop where
       Elementary.ScaledReduced a b c n K z s U V1 V2 →
       (K, z, s) ∈ Reduction.runge11 → False
 
+private lemma prim_cap_of_ge8 {K z s c : ℕ}
+    (hs1 : 1 ≤ s) (hz8 : 8 ≤ z)
+    (hsec53 : ¬(z ≤ 8 ∧ (z < 2 * s ∨ (s < z ∧ 2 * (z - s) + 2 ≤ K))))
+    (hbounds :
+      (s = 1 ∧ z = 8 → c ≤ 4450000) ∧
+      (s = 1 ∧ z = 9 → c ≤ 1290) ∧
+      (s = 1 ∧ z = 10 → c ≤ 115) ∧
+      (s = 1 ∧ 11 ≤ z → c ≤ 35) ∧
+      (s = 2 ∧ z = 7 → c ≤ 1520) ∧
+      (s = 2 ∧ z = 8 → c ≤ 110) ∧
+      (s = 2 ∧ 9 ≤ z → c ≤ 33) ∧
+      (3 ≤ s ∧ z = 6 → c ≤ 500) ∧
+      (3 ≤ s ∧ 7 ≤ z → c ≤ 75)) :
+    c ≤ primBoxCap K z s := by
+  unfold primBoxCap
+  by_cases h1 : s = 1 ∧ z = 8
+  · rw [if_pos h1]; exact hbounds.1 h1
+  rw [if_neg h1]
+  by_cases h2 : z ≤ 8 ∧ (z < 2 * s ∨ (s < z ∧ 2 * (z - s) + 2 ≤ K) ∨ K = z + 1)
+  · rw [if_pos h2]
+    rcases h2.2 with hl | hr | _
+    · exact absurd ⟨h2.1, Or.inl hl⟩ hsec53
+    · exact absurd ⟨h2.1, Or.inr hr⟩ hsec53
+    · have : s = 2 ∨ 3 ≤ s := by omega
+      rcases this with rfl | hs3
+      · exact (hbounds.2.2.2.2.2.1 ⟨rfl, by omega⟩).trans (by norm_num)
+      · exact (hbounds.2.2.2.2.2.2.2.2 ⟨hs3, by omega⟩).trans (by norm_num)
+  rw [if_neg h2]
+  by_cases h3 : s = 1 ∧ z = 9
+  · rw [if_pos h3]; exact hbounds.2.1 h3
+  rw [if_neg h3]
+  by_cases h4 : s = 1 ∧ z = 10
+  · rw [if_pos h4]; exact hbounds.2.2.1 h4
+  rw [if_neg h4]
+  by_cases h5 : s = 1 ∧ 11 ≤ z
+  · rw [if_pos h5]; exact hbounds.2.2.2.1 h5
+  rw [if_neg h5, if_neg (show ¬(s = 2 ∧ z = 7) by omega)]
+  by_cases h7 : s = 2 ∧ z = 8
+  · rw [if_pos h7]; exact hbounds.2.2.2.2.2.1 h7
+  rw [if_neg h7]
+  by_cases h8 : s = 2 ∧ 9 ≤ z
+  · rw [if_pos h8]; exact hbounds.2.2.2.2.2.2.1 h8
+  rw [if_neg h8, if_neg (show ¬(3 ≤ s ∧ z = 6) by omega)]
+  have h10 : 3 ≤ s ∧ 7 ≤ z := by omega
+  rw [if_pos h10]
+  exact hbounds.2.2.2.2.2.2.2.2 h10
+
+private lemma prim_cap_of_7s2 {K z s c : ℕ}
+    (h7s2 : z = 7 ∧ s ≥ 2) (h2s : 2 * s ≤ z) (hK_lt : K < 2 * (z - s) + 2) (hKz1 : K ≠ z + 1)
+    (hb2 : s = 2 ∧ z = 7 → c ≤ 1520) (hb3 : 3 ≤ s ∧ 7 ≤ z → c ≤ 75) :
+    c ≤ primBoxCap K z s := by
+  unfold primBoxCap
+  have hnh2 : ¬(z ≤ 8 ∧ (z < 2 * s ∨ (s < z ∧ 2 * (z - s) + 2 ≤ K) ∨ K = z + 1)) := by
+    rintro ⟨_, hl | hr | hKz'⟩ <;> omega
+  rw [if_neg (show ¬(s = 1 ∧ z = 8) by omega), if_neg hnh2,
+    if_neg (show ¬(s = 1 ∧ z = 9) by omega), if_neg (show ¬(s = 1 ∧ z = 10) by omega),
+    if_neg (show ¬(s = 1 ∧ 11 ≤ z) by omega)]
+  by_cases h6 : s = 2 ∧ z = 7
+  · rw [if_pos h6]; exact hb2 h6
+  rw [if_neg h6, if_neg (show ¬(s = 2 ∧ z = 8) by omega),
+    if_neg (show ¬(s = 2 ∧ 9 ≤ z) by omega), if_neg (show ¬(3 ≤ s ∧ z = 6) by omega)]
+  have h10 : 3 ≤ s ∧ 7 ≤ z := by omega
+  rw [if_pos h10]
+  exact hb3 h10
+
+private lemma mem_small13_of_bounds {K z s : ℕ}
+    (hz3 : 3 ≤ z) (hz7 : z ≤ 7) (hs1 : 1 ≤ s) (h2s : 2 * s ≤ z)
+    (hKz : z < K) (hK_lt : K < 2 * (z - s) + 2)
+    (hKz1 : K ≠ z + 1) (hK2z : K ≠ 2 * z - 1) (h7s2 : ¬(z = 7 ∧ s ≥ 2)) :
+    (K, z, s) ∈ PrimitiveElementary.small13 := by
+  have hs3 : s ≤ 3 := by omega
+  simp only [PrimitiveElementary.small13, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq]
+  interval_cases z <;> interval_cases s <;> omega
+
+private lemma scaled_cap_of_7_to_17 {K z s c : ℕ}
+    (hz7 : 7 ≤ z) (hKz : z < K) (hs1 : 1 ≤ s) (hs71 : ¬(z = 7 ∧ s = 1))
+    (hb :
+      (12 ≤ z → c ≤ 18) ∧
+      (z = 11 → c ≤ 37) ∧
+      (z = 10 → c ≤ 127) ∧
+      (z = 9 → c ≤ 1719) ∧
+      (z = 8 ∧ s = 1 ∧ K = 9 → c ≤ 7500000) ∧
+      (z = 8 ∧ s = 1 ∧ 10 ≤ K → c ≤ 640000) ∧
+      (z = 8 ∧ s = 4 ∧ K = 9 → c ≤ 700000) ∧
+      (z = 8 ∧ s = 4 ∧ 10 ≤ K → c ≤ 205) ∧
+      (z = 8 ∧ s ≠ 1 ∧ s ≠ 4 → c ≤ 245) ∧
+      (z = 7 ∧ s = 2 → c ≤ 1900) ∧
+      (z = 7 ∧ 3 ≤ s → c ≤ 75)) :
+    c ≤ scaledBoxCap K z s := by
+  unfold scaledBoxCap
+  by_cases h1 : 12 ≤ z
+  · rw [if_pos h1]; exact hb.1 h1
+  rw [if_neg h1]
+  by_cases h2 : z = 11
+  · rw [if_pos h2]; exact hb.2.1 h2
+  rw [if_neg h2]
+  by_cases h3 : z = 10
+  · rw [if_pos h3]; exact hb.2.2.1 h3
+  rw [if_neg h3]
+  by_cases h4 : z = 9
+  · rw [if_pos h4]; exact hb.2.2.2.1 h4
+  rw [if_neg h4]
+  by_cases h5 : z = 8 ∧ s = 1 ∧ K = 9
+  · rw [if_pos h5]; exact hb.2.2.2.2.1 h5
+  rw [if_neg h5]
+  by_cases h6 : z = 8 ∧ s = 1 ∧ 10 ≤ K
+  · rw [if_pos h6]; exact hb.2.2.2.2.2.1 h6
+  rw [if_neg h6]
+  by_cases h7 : z = 8 ∧ s = 4 ∧ K = 9
+  · rw [if_pos h7]; exact hb.2.2.2.2.2.2.1 h7
+  rw [if_neg h7]
+  by_cases h8 : z = 8 ∧ s = 4 ∧ 10 ≤ K
+  · rw [if_pos h8]; exact hb.2.2.2.2.2.2.2.1 h8
+  rw [if_neg h8]
+  by_cases h9 : z = 8
+  · rw [if_pos h9]
+    exact hb.2.2.2.2.2.2.2.2.1 ⟨h9,
+      by intro hs1'; subst hs1'; omega,
+      by intro hs4'; subst hs4'; omega⟩
+  rw [if_neg h9]
+  by_cases h10 : z = 7 ∧ s = 2
+  · rw [if_pos h10]; exact hb.2.2.2.2.2.2.2.2.2.1 h10
+  rw [if_neg h10]
+  have h11 : z = 7 := by omega
+  rw [if_pos h11]
+  exact hb.2.2.2.2.2.2.2.2.2.2 ⟨h11, by omega⟩
+
+private lemma scaled_z_le_6_elim (certs : FiniteCertificates)
+    {a b c n K z s U V1 V2 : ℕ}
+    (hprim : Elementary.PythPrim a b c) (hn2 : 2 ≤ n)
+    (hr : Elementary.ScaledReduced a b c n K z s U V1 V2)
+    (hz6 : z ≤ 6) : False := by
+  have hz2 : 2 ≤ z := by have := hr.hs_pos; have := hr.hs_lt_z; omega
+  have hmem55 : (K, z, s) ∈ Reduction.all55 := by
+    unfold Reduction.all55
+    simp only [List.mem_flatMap, List.mem_map, List.mem_range, Prod.mk.injEq]
+    refine ⟨z, ⟨z - 2, by omega, by omega⟩,
+      s, ⟨s - 1, by have := hr.hs_pos; have := hr.hs_lt_z; omega, by have := hr.hs_pos; omega⟩,
+      K, ⟨K - (z + 1), by have := hr.hz_lt_K; have := hr.hK_le; omega, by have := hr.hz_lt_K; omega⟩,
+      rfl, rfl, rfl⟩
+  have hcov := Reduction.partition_55_cover
+  rw [List.all_eq_true] at hcov
+  have hrow := hcov (K, z, s) hmem55
+  have hcov_mem :
+      (K, z, s) ∈ Reduction.gcd12 ∨ (K, z, s) ∈ Reduction.rK18 ∨
+      (K, z, s) ∈ Reduction.beal6 ∨ (K, z, s) ∈ Reduction.hexFib8 ∨
+      (K, z, s) ∈ Reduction.runge11 := by
+    simpa [or_assoc] using hrow
+  rcases hcov_mem with h1 | h2 | h3 | h4 | h5
+  · exact ScaledElementary.scaled_gcd12_elim hr h1
+  · exact ScaledElementary.scaled_rK18_elim hprim hn2 hr h2
+  · exact Elementary.scaled_beal_elim hprim hn2 hr h3
+  · have hb := HexFiberAnalytic.scaled_hexFib8_bounds hprim hn2 hr h4
+    have hmem_exp := h4
+    simp only [Reduction.hexFib8, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem_exp
+    have h56 : 5 ≤ z ∧ z ≤ 6 := by
+      rcases hmem_exp with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
+        ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;> omega
+    have hcap : c ≤ scaledBoxCap K z s := by
+      rcases hmem_exp with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
+        ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+      · rw [show scaledBoxCap 6 5 4 = 1150 by decide]; exact hb.1 rfl
+      · rw [show scaledBoxCap 7 5 3 = 3750 by decide]; exact hb.2.1 rfl
+      · rw [show scaledBoxCap 7 5 4 = 1700 by decide]; exact hb.2.2.1 rfl
+      · rw [show scaledBoxCap 7 6 2 = 700000000 by decide]; exact (hb.2.2.2.1 rfl).1
+      · rw [show scaledBoxCap 7 6 4 = 200000 by decide]; exact hb.2.2.2.2.1 rfl
+      · rw [show scaledBoxCap 7 6 5 = 930 by decide]; exact hb.2.2.2.2.2.1 rfl
+      · rw [show scaledBoxCap 8 6 5 = 145 by decide]; exact hb.2.2.2.2.2.2.1 rfl
+      · rw [show scaledBoxCap 10 6 4 = 145 by decide]; exact hb.2.2.2.2.2.2.2 rfl
+    exact certs.scaled_bounded a b c n K z s U V1 V2 hprim hn2 hr h56.1 h56.2 hcap
+      (fun h => (hb.2.2.2.1 h).2)
+  · exact certs.scaled_runge_11 a b c n K z s U V1 V2 hprim hn2 hr h5
+
 private lemma prim_z_ge_three_elim (certs : FiniteCertificates)
     {U V c K z s : ℕ} (hp : Elementary.PythPrim U V c)
     (hz3 : 3 ≤ z) (hKz : z < K) (hs1 : 1 ≤ s)
@@ -155,39 +329,7 @@ private lemma prim_z_ge_three_elim (certs : FiniteCertificates)
     exact certs.prim_bounded U V c K z s hp hz3 hz18 hKz hs1 hcap heq
   by_cases hz8 : 8 ≤ z
   · have hbounds := HexFiberAnalytic.primitive_hex_c_bounds hp (by omega) hz18 hKz hs1 heq
-    have hcap : c ≤ primBoxCap K z s := by
-      unfold primBoxCap
-      by_cases h1 : s = 1 ∧ z = 8
-      · rw [if_pos h1]; exact hbounds.1 h1
-      rw [if_neg h1]
-      by_cases h2 : z ≤ 8 ∧ (z < 2 * s ∨ (s < z ∧ 2 * (z - s) + 2 ≤ K) ∨ K = z + 1)
-      · rw [if_pos h2]
-        rcases h2.2 with hl | hr | _
-        · exact absurd ⟨h2.1, Or.inl hl⟩ hsec53
-        · exact absurd ⟨h2.1, Or.inr hr⟩ hsec53
-        · have : s = 2 ∨ 3 ≤ s := by omega
-          rcases this with rfl | hs3
-          · exact (hbounds.2.2.2.2.2.1 ⟨rfl, by omega⟩).trans (by norm_num)
-          · exact (hbounds.2.2.2.2.2.2.2.2 ⟨hs3, by omega⟩).trans (by norm_num)
-      rw [if_neg h2]
-      by_cases h3 : s = 1 ∧ z = 9
-      · rw [if_pos h3]; exact hbounds.2.1 h3
-      rw [if_neg h3]
-      by_cases h4 : s = 1 ∧ z = 10
-      · rw [if_pos h4]; exact hbounds.2.2.1 h4
-      rw [if_neg h4]
-      by_cases h5 : s = 1 ∧ 11 ≤ z
-      · rw [if_pos h5]; exact hbounds.2.2.2.1 h5
-      rw [if_neg h5, if_neg (show ¬(s = 2 ∧ z = 7) by omega)]
-      by_cases h7 : s = 2 ∧ z = 8
-      · rw [if_pos h7]; exact hbounds.2.2.2.2.2.1 h7
-      rw [if_neg h7]
-      by_cases h8 : s = 2 ∧ 9 ≤ z
-      · rw [if_pos h8]; exact hbounds.2.2.2.2.2.2.1 h8
-      rw [if_neg h8, if_neg (show ¬(3 ≤ s ∧ z = 6) by omega)]
-      have h10 : 3 ≤ s ∧ 7 ≤ z := by omega
-      rw [if_pos h10]
-      exact hbounds.2.2.2.2.2.2.2.2 h10
+    have hcap := prim_cap_of_ge8 hs1 hz8 hsec53 hbounds
     exact certs.prim_bounded U V c K z s hp hz3 hz18 hKz hs1 hcap heq
   -- Now 3 ≤ z ≤ 7, 2 * s ≤ z, s < z, K < 2 * (z - s) + 2
   have hz7 : z ≤ 7 := by omega
@@ -215,32 +357,9 @@ private lemma prim_z_ge_three_elim (certs : FiniteCertificates)
   -- Remaining 3 ≤ z ≤ 7, z + 1 < K < 2 * z - 1, 2 * s ≤ z, K < 2 * (z - s) + 2
   by_cases h7s2 : z = 7 ∧ s ≥ 2
   · have hbounds := HexFiberAnalytic.primitive_hex_c_bounds hp (by omega) hz18 hKz hs1 heq
-    have hcap : c ≤ primBoxCap K z s := by
-      unfold primBoxCap
-      have hnh2 : ¬(z ≤ 8 ∧ (z < 2 * s ∨ (s < z ∧ 2 * (z - s) + 2 ≤ K) ∨ K = z + 1)) := by
-        rintro ⟨_, hl | hr | hKz'⟩ <;> omega
-      rw [if_neg (show ¬(s = 1 ∧ z = 8) by omega), if_neg hnh2,
-        if_neg (show ¬(s = 1 ∧ z = 9) by omega), if_neg (show ¬(s = 1 ∧ z = 10) by omega),
-        if_neg (show ¬(s = 1 ∧ 11 ≤ z) by omega)]
-      by_cases h6 : s = 2 ∧ z = 7
-      · rw [if_pos h6]; exact hbounds.2.2.2.2.1 h6
-      rw [if_neg h6, if_neg (show ¬(s = 2 ∧ z = 8) by omega),
-        if_neg (show ¬(s = 2 ∧ 9 ≤ z) by omega), if_neg (show ¬(3 ≤ s ∧ z = 6) by omega)]
-      have h10 : 3 ≤ s ∧ 7 ≤ z := by omega
-      rw [if_pos h10]
-      exact hbounds.2.2.2.2.2.2.2.2 h10
+    have hcap := prim_cap_of_7s2 h7s2 h2s hK_lt hKz1 hbounds.2.2.2.2.1 hbounds.2.2.2.2.2.2.2.2
     exact certs.prim_bounded U V c K z s hp hz3 hz18 hKz hs1 hcap heq
-  · have hmem : (K, z, s) ∈ PrimitiveElementary.small13 := by
-      unfold PrimitiveElementary.small13
-      have hcases : (K, z, s) = (6, 4, 1) ∨ (K, z, s) = (7, 5, 1) ∨ (K, z, s) = (8, 5, 1) ∨
-          (K, z, s) = (7, 5, 2) ∨ (K, z, s) = (8, 6, 1) ∨ (K, z, s) = (9, 6, 1) ∨
-          (K, z, s) = (10, 6, 1) ∨ (K, z, s) = (8, 6, 2) ∨ (K, z, s) = (9, 6, 2) ∨
-          (K, z, s) = (9, 7, 1) ∨ (K, z, s) = (10, 7, 1) ∨ (K, z, s) = (11, 7, 1) ∨
-          (K, z, s) = (12, 7, 1) := by
-        simp only [Prod.mk.injEq]; interval_cases z <;> omega
-      simp only [List.mem_cons, List.not_mem_nil, or_false]
-      exact hcases
-    exact certs.prim_char0_13 U V c K z s hp hmem heq
+  · exact certs.prim_char0_13 U V c K z s hp (mem_small13_of_bounds hz3 hz7 hs1 h2s hKz hK_lt hKz1 hK2z h7s2) heq
 
 /-- Main theorem statement (General Jeśmanowicz Conjecture, 1956):
     For every positive integer Pythagorean triple `(X, Y, W)` with `X^2 + Y^2 = W^2`,
@@ -316,86 +435,9 @@ theorem jesmanowicz_general (certs : FiniteCertificates)
         · rcases hs71 with ⟨rfl, rfl⟩
           exact HexFiberAnalytic.scaled_z7_s1_elim hprim hn2 hr
         · have hb := HexFiberAnalytic.scaled_z_7_to_17_bounds hprim hn2 hz7 (by omega) hr
-          have hcap : c ≤ scaledBoxCap K z s := by
-            unfold scaledBoxCap
-            by_cases h1 : 12 ≤ z
-            · rw [if_pos h1]; exact hb.1 h1
-            rw [if_neg h1]
-            by_cases h2 : z = 11
-            · rw [if_pos h2]; exact hb.2.1 h2
-            rw [if_neg h2]
-            by_cases h3 : z = 10
-            · rw [if_pos h3]; exact hb.2.2.1 h3
-            rw [if_neg h3]
-            by_cases h4 : z = 9
-            · rw [if_pos h4]; exact hb.2.2.2.1 h4
-            rw [if_neg h4]
-            by_cases h5 : z = 8 ∧ s = 1 ∧ K = 9
-            · rw [if_pos h5]; exact hb.2.2.2.2.1 h5
-            rw [if_neg h5]
-            by_cases h6 : z = 8 ∧ s = 1 ∧ 10 ≤ K
-            · rw [if_pos h6]; exact hb.2.2.2.2.2.1 h6
-            rw [if_neg h6]
-            by_cases h7 : z = 8 ∧ s = 4 ∧ K = 9
-            · rw [if_pos h7]; exact hb.2.2.2.2.2.2.1 h7
-            rw [if_neg h7]
-            by_cases h8 : z = 8 ∧ s = 4 ∧ 10 ≤ K
-            · rw [if_pos h8]; exact hb.2.2.2.2.2.2.2.1 h8
-            rw [if_neg h8]
-            by_cases h9 : z = 8
-            · rw [if_pos h9]
-              exact hb.2.2.2.2.2.2.2.2.1 ⟨h9,
-                by intro hs1; subst hs1; have := hr.hz_lt_K; have := hr.hK_le; omega,
-                by intro hs4; subst hs4; have := hr.hz_lt_K; have := hr.hK_le; omega⟩
-            rw [if_neg h9]
-            by_cases h10 : z = 7 ∧ s = 2
-            · rw [if_pos h10]; exact hb.2.2.2.2.2.2.2.2.2.1 h10
-            rw [if_neg h10]
-            have h11 : z = 7 := by omega
-            rw [if_pos h11]
-            exact hb.2.2.2.2.2.2.2.2.2.2 ⟨h11, by have := hr.hs_pos; omega⟩
+          have hcap := scaled_cap_of_7_to_17 hz7 hr.hz_lt_K hr.hs_pos hs71 hb
           exact certs.scaled_bounded a b c n K z s U V1 V2 hprim hn2 hr (by omega) (by omega) hcap
             (fun h => by simp only [Prod.mk.injEq] at h; omega)
-      -- Now 2 ≤ z ≤ 6: exact 55-signature partition!
-      have hz2 : 2 ≤ z := by have := hr.hs_pos; have := hr.hs_lt_z; omega
-      have hmem55 : (K, z, s) ∈ Reduction.all55 := by
-        unfold Reduction.all55
-        simp only [List.mem_flatMap, List.mem_map, List.mem_range, Prod.mk.injEq]
-        refine ⟨z, ⟨z - 2, by omega, by omega⟩,
-          s, ⟨s - 1, by have := hr.hs_pos; have := hr.hs_lt_z; omega, by have := hr.hs_pos; omega⟩,
-          K, ⟨K - (z + 1), by have := hr.hz_lt_K; have := hr.hK_le; omega, by have := hr.hz_lt_K; omega⟩,
-          rfl, rfl, rfl⟩
-      have hcov := Reduction.partition_55_cover
-      rw [List.all_eq_true] at hcov
-      have hrow := hcov (K, z, s) hmem55
-      have hcov_mem :
-          (K, z, s) ∈ Reduction.gcd12 ∨ (K, z, s) ∈ Reduction.rK18 ∨
-          (K, z, s) ∈ Reduction.beal6 ∨ (K, z, s) ∈ Reduction.hexFib8 ∨
-          (K, z, s) ∈ Reduction.runge11 := by
-        simpa [or_assoc] using hrow
-      rcases hcov_mem with h1 | h2 | h3 | h4 | h5
-      · exact ScaledElementary.scaled_gcd12_elim hr h1
-      · exact ScaledElementary.scaled_rK18_elim hprim hn2 hr h2
-      · exact Elementary.scaled_beal_elim hprim hn2 hr h3
-      · have hb := HexFiberAnalytic.scaled_hexFib8_bounds hprim hn2 hr h4
-        have hmem_exp := h4
-        simp only [Reduction.hexFib8, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem_exp
-        have h56 : 5 ≤ z ∧ z ≤ 6 := by
-          rcases hmem_exp with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
-            ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;> omega
-        have hcap : c ≤ scaledBoxCap K z s := by
-          rcases hmem_exp with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
-            ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
-          · rw [show scaledBoxCap 6 5 4 = 1150 by decide]; exact hb.1 rfl
-          · rw [show scaledBoxCap 7 5 3 = 3750 by decide]; exact hb.2.1 rfl
-          · rw [show scaledBoxCap 7 5 4 = 1700 by decide]; exact hb.2.2.1 rfl
-          · rw [show scaledBoxCap 7 6 2 = 700000000 by decide]; exact (hb.2.2.2.1 rfl).1
-          · rw [show scaledBoxCap 7 6 4 = 200000 by decide]; exact hb.2.2.2.2.1 rfl
-          · rw [show scaledBoxCap 7 6 5 = 930 by decide]; exact hb.2.2.2.2.2.1 rfl
-          · rw [show scaledBoxCap 8 6 5 = 145 by decide]; exact hb.2.2.2.2.2.2.1 rfl
-          · rw [show scaledBoxCap 10 6 4 = 145 by decide]; exact hb.2.2.2.2.2.2.2 rfl
-        exact certs.scaled_bounded a b c n K z s U V1 V2 hprim hn2 hr h56.1 h56.2 hcap
-          (fun h => (hb.2.2.2.1 h).2)
-      · exact certs.scaled_runge_11 a b c n K z s U V1 V2 hprim hn2 hr h5
+      exact scaled_z_le_6_elim certs hprim hn2 hr (by omega)
 
 end Jesmanowicz
