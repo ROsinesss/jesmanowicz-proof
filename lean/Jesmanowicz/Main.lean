@@ -137,8 +137,10 @@ private lemma prim_z_ge_three_elim (certs : FiniteCertificates)
       have hbd := (HexFiberAnalytic.primitive_hex_c_bounds hp (by omega) hz18 hKz hs1 heq).2.2.2.1 ⟨hs_eq1, by omega⟩
       have hcap : c ≤ primBoxCap K z s := by
         subst hz_eq18 hs_eq1
-        simp only [primBoxCap]
-        split_ifs <;> first | omega | exact hbd
+        unfold primBoxCap
+        rw [if_neg (by omega), if_neg (fun h => by have := h.1; omega),
+          if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+        exact hbd
       exact certs.prim_bounded U V c K z s hp hz3 hz18 hKz hs1 hcap heq
   -- Now 3 ≤ z ≤ 17
   have hz17 : z ≤ 17 := by omega
@@ -155,24 +157,37 @@ private lemma prim_z_ge_three_elim (certs : FiniteCertificates)
   · have hbounds := HexFiberAnalytic.primitive_hex_c_bounds hp (by omega) hz18 hKz hs1 heq
     have hcap : c ≤ primBoxCap K z s := by
       unfold primBoxCap
-      split_ifs with h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
-      · exact hbounds.1 h1
-      · rcases h2.2 with hl | hr | hKz1
+      by_cases h1 : s = 1 ∧ z = 8
+      · rw [if_pos h1]; exact hbounds.1 h1
+      rw [if_neg h1]
+      by_cases h2 : z ≤ 8 ∧ (z < 2 * s ∨ (s < z ∧ 2 * (z - s) + 2 ≤ K) ∨ K = z + 1)
+      · rw [if_pos h2]
+        rcases h2.2 with hl | hr | _
         · exact absurd ⟨h2.1, Or.inl hl⟩ hsec53
         · exact absurd ⟨h2.1, Or.inr hr⟩ hsec53
         · have : s = 2 ∨ 3 ≤ s := by omega
           rcases this with rfl | hs3
           · exact (hbounds.2.2.2.2.2.1 ⟨rfl, by omega⟩).trans (by norm_num)
           · exact (hbounds.2.2.2.2.2.2.2.2 ⟨hs3, by omega⟩).trans (by norm_num)
-      · exact hbounds.2.1 h3
-      · exact hbounds.2.2.1 h4
-      · exact hbounds.2.2.2.1 h5
-      · omega
-      · exact hbounds.2.2.2.2.2.1 h7
-      · exact hbounds.2.2.2.2.2.2.1 h8
-      · omega
-      · exact hbounds.2.2.2.2.2.2.2.2 h10
-      · omega
+      rw [if_neg h2]
+      by_cases h3 : s = 1 ∧ z = 9
+      · rw [if_pos h3]; exact hbounds.2.1 h3
+      rw [if_neg h3]
+      by_cases h4 : s = 1 ∧ z = 10
+      · rw [if_pos h4]; exact hbounds.2.2.1 h4
+      rw [if_neg h4]
+      by_cases h5 : s = 1 ∧ 11 ≤ z
+      · rw [if_pos h5]; exact hbounds.2.2.2.1 h5
+      rw [if_neg h5, if_neg (show ¬(s = 2 ∧ z = 7) by omega)]
+      by_cases h7 : s = 2 ∧ z = 8
+      · rw [if_pos h7]; exact hbounds.2.2.2.2.2.1 h7
+      rw [if_neg h7]
+      by_cases h8 : s = 2 ∧ 9 ≤ z
+      · rw [if_pos h8]; exact hbounds.2.2.2.2.2.2.1 h8
+      rw [if_neg h8, if_neg (show ¬(3 ≤ s ∧ z = 6) by omega)]
+      have h10 : 3 ≤ s ∧ 7 ≤ z := by omega
+      rw [if_pos h10]
+      exact hbounds.2.2.2.2.2.2.2.2 h10
     exact certs.prim_bounded U V c K z s hp hz3 hz18 hKz hs1 hcap heq
   -- Now 3 ≤ z ≤ 7, 2 * s ≤ z, s < z, K < 2 * (z - s) + 2
   have hz7 : z ≤ 7 := by omega
@@ -202,25 +217,18 @@ private lemma prim_z_ge_three_elim (certs : FiniteCertificates)
   · have hbounds := HexFiberAnalytic.primitive_hex_c_bounds hp (by omega) hz18 hKz hs1 heq
     have hcap : c ≤ primBoxCap K z s := by
       unfold primBoxCap
-      split_ifs with h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
-      · omega
-      · rcases h2.2 with hl | hr | hKz'
-        · omega
-        · omega
-        · omega
-      · omega
-      · omega
-      · omega
-      · exact hbounds.2.2.2.2.1 h6
-      · omega
-      · omega
-      · omega
-      · exact hbounds.2.2.2.2.2.2.2.2 h10
-      · exfalso
-        have : s = 2 ∨ 3 ≤ s := by omega
-        rcases this with rfl | hs3
-        · exact h6 ⟨rfl, h7s2.1⟩
-        · exact h10 ⟨hs3, by omega⟩
+      have hnh2 : ¬(z ≤ 8 ∧ (z < 2 * s ∨ (s < z ∧ 2 * (z - s) + 2 ≤ K) ∨ K = z + 1)) := by
+        rintro ⟨_, hl | hr | hKz'⟩ <;> omega
+      rw [if_neg (show ¬(s = 1 ∧ z = 8) by omega), if_neg hnh2,
+        if_neg (show ¬(s = 1 ∧ z = 9) by omega), if_neg (show ¬(s = 1 ∧ z = 10) by omega),
+        if_neg (show ¬(s = 1 ∧ 11 ≤ z) by omega)]
+      by_cases h6 : s = 2 ∧ z = 7
+      · rw [if_pos h6]; exact hbounds.2.2.2.2.1 h6
+      rw [if_neg h6, if_neg (show ¬(s = 2 ∧ z = 8) by omega),
+        if_neg (show ¬(s = 2 ∧ 9 ≤ z) by omega), if_neg (show ¬(3 ≤ s ∧ z = 6) by omega)]
+      have h10 : 3 ≤ s ∧ 7 ≤ z := by omega
+      rw [if_pos h10]
+      exact hbounds.2.2.2.2.2.2.2.2 h10
     exact certs.prim_bounded U V c K z s hp hz3 hz18 hKz hs1 hcap heq
   · have hmem : (K, z, s) ∈ PrimitiveElementary.small13 := by
       unfold PrimitiveElementary.small13
@@ -310,22 +318,42 @@ theorem jesmanowicz_general (certs : FiniteCertificates)
         · have hb := HexFiberAnalytic.scaled_z_7_to_17_bounds hprim hn2 hz7 (by omega) hr
           have hcap : c ≤ scaledBoxCap K z s := by
             unfold scaledBoxCap
-            split_ifs with h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
-            · exact hb.1 h1
-            · exact hb.2.1 h2
-            · exact hb.2.2.1 h3
-            · exact hb.2.2.2.1 h4
-            · exact hb.2.2.2.2.1 h5
-            · exact hb.2.2.2.2.2.1 h6
-            · exact hb.2.2.2.2.2.2.1 h7
-            · exact hb.2.2.2.2.2.2.2.1 h8
-            · exact hb.2.2.2.2.2.2.2.2.1 ⟨h9,
+            by_cases h1 : 12 ≤ z
+            · rw [if_pos h1]; exact hb.1 h1
+            rw [if_neg h1]
+            by_cases h2 : z = 11
+            · rw [if_pos h2]; exact hb.2.1 h2
+            rw [if_neg h2]
+            by_cases h3 : z = 10
+            · rw [if_pos h3]; exact hb.2.2.1 h3
+            rw [if_neg h3]
+            by_cases h4 : z = 9
+            · rw [if_pos h4]; exact hb.2.2.2.1 h4
+            rw [if_neg h4]
+            by_cases h5 : z = 8 ∧ s = 1 ∧ K = 9
+            · rw [if_pos h5]; exact hb.2.2.2.2.1 h5
+            rw [if_neg h5]
+            by_cases h6 : z = 8 ∧ s = 1 ∧ 10 ≤ K
+            · rw [if_pos h6]; exact hb.2.2.2.2.2.1 h6
+            rw [if_neg h6]
+            by_cases h7 : z = 8 ∧ s = 4 ∧ K = 9
+            · rw [if_pos h7]; exact hb.2.2.2.2.2.2.1 h7
+            rw [if_neg h7]
+            by_cases h8 : z = 8 ∧ s = 4 ∧ 10 ≤ K
+            · rw [if_pos h8]; exact hb.2.2.2.2.2.2.2.1 h8
+            rw [if_neg h8]
+            by_cases h9 : z = 8
+            · rw [if_pos h9]
+              exact hb.2.2.2.2.2.2.2.2.1 ⟨h9,
                 by intro hs1; subst hs1; have := hr.hz_lt_K; have := hr.hK_le; omega,
                 by intro hs4; subst hs4; have := hr.hz_lt_K; have := hr.hK_le; omega⟩
-            · exact hb.2.2.2.2.2.2.2.2.2.1 h10
-            · exact hb.2.2.2.2.2.2.2.2.2.2 ⟨h11, by
-                have := hr.hs_pos; have := hs71; omega⟩
-            all_goals omega
+            rw [if_neg h9]
+            by_cases h10 : z = 7 ∧ s = 2
+            · rw [if_pos h10]; exact hb.2.2.2.2.2.2.2.2.2.1 h10
+            rw [if_neg h10]
+            have h11 : z = 7 := by omega
+            rw [if_pos h11]
+            exact hb.2.2.2.2.2.2.2.2.2.2 ⟨h11, by have := hr.hs_pos; omega⟩
           exact certs.scaled_bounded a b c n K z s U V1 V2 hprim hn2 hr (by omega) (by omega) hcap
             (fun h => by simp only [Prod.mk.injEq] at h; omega)
       -- Now 2 ≤ z ≤ 6: exact 55-signature partition!
