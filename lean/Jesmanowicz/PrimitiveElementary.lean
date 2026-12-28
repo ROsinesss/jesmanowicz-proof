@@ -614,12 +614,12 @@ theorem primitive_sec53_bound_small_h {U V c K z s : ℕ}
         rw [Finset.sum_eq_single k]
         · rw [show ((-X : ℤ[X]) ^ k * (Nat.choose s k : ℤ[X])) =
             C ((Nat.choose s k : ℤ) * (-1 : ℤ) ^ k) * X ^ k by
-              rw [neg_eq_neg_one_mul X, mul_pow, C_mul, C_pow, C_neg, C_1]; simp; ring,
+              rw [neg_eq_neg_one_mul (X : ℤ[X]), mul_pow, C_mul, C_pow, C_neg, C_1]; simp; ring,
             coeff_C_mul_X_pow, if_pos rfl]
         · intro j _ hne
           rw [show ((-X : ℤ[X]) ^ j * (Nat.choose s j : ℤ[X])) =
             C ((Nat.choose s j : ℤ) * (-1 : ℤ) ^ j) * X ^ j by
-              rw [neg_eq_neg_one_mul X, mul_pow, C_mul, C_pow, C_neg, C_1]; simp; ring,
+              rw [neg_eq_neg_one_mul (X : ℤ[X]), mul_pow, C_mul, C_pow, C_neg, C_1]; simp; ring,
             coeff_C_mul_X_pow, if_neg (Ne.symm hne)]
         · intro hnot; exact absurd hk hnot
       rw [hc1, neg_eq_neg_one_mul, mul_pow]; ring
