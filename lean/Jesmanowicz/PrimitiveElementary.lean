@@ -194,10 +194,10 @@ lemma pow_add_lt_linear {A B z : ℕ} (hB : 0 < B) (hz : 1 ≤ z) (hAB : 2 * z *
           _ = A ^ n * B := by rw [hpowA]
       have hexp : (A ^ n + 2 * n * A ^ (n - 1) * B) * (A + B) =
           A ^ (n + 1) + (2 * n + 1) * A ^ n * B + 2 * n * A ^ (n - 1) * B * B := by
-        rw [pow_succ]
-        have : 2 * n * A ^ (n - 1) * B * A = 2 * n * (A * A ^ (n - 1)) * B := by ring
-        rw [this, hpowA]
-        ring
+        calc (A ^ n + 2 * n * A ^ (n - 1) * B) * (A + B)
+            = A ^ n * A + A ^ n * B + 2 * n * (A * A ^ (n - 1)) * B + 2 * n * A ^ (n - 1) * B * B := by ring
+          _ = A ^ n * A + A ^ n * B + 2 * n * A ^ n * B + 2 * n * A ^ (n - 1) * B * B := by rw [hpowA]
+          _ = A ^ (n + 1) + (2 * n + 1) * A ^ n * B + 2 * n * A ^ (n - 1) * B * B := by rw [pow_succ]; ring
       have hfin : A ^ (n + 1) + (2 * n + 1) * A ^ n * B + 2 * n * A ^ (n - 1) * B * B <
           A ^ (n + 1) + 2 * (n + 1) * A ^ n * B := by
         calc A ^ (n + 1) + (2 * n + 1) * A ^ n * B + 2 * n * A ^ (n - 1) * B * B
@@ -222,24 +222,24 @@ private lemma qCoeff_pos {z s i : ℕ} : 1 ≤ qCoeff z s i := by
   have hpos : 0 < Nat.choose (s - 1 + i) i := Nat.choose_pos (by omega)
   omega
 
-private def invPoly (s h : ℕ) : ℤ[X] :=
+private noncomputable def invPoly (s h : ℕ) : ℤ[X] :=
   ∑ j ∈ Finset.range (h + 1), C (Nat.choose (s - 1 + j) j : ℤ) * X ^ j
 
 private lemma coeff_invPoly (s h i : ℕ) :
     (invPoly s h).coeff i = if i ≤ h then (Nat.choose (s - 1 + i) i : ℤ) else 0 := by
   unfold invPoly
-  rw [finset_sum_coeff]
+  rw [finsetSum_coeff]
   by_cases hi : i ≤ h
   · rw [if_pos hi, Finset.sum_eq_single i]
-    · simp [coeff_C_mul, coeff_X_pow]
+    · simp [coeff_X_pow]
     · intro j _ hne
-      simp [coeff_C_mul, coeff_X_pow, Ne.symm hne]
+      simp [coeff_X_pow, Ne.symm hne]
     · intro hnot
       exact absurd (Finset.mem_range.mpr (by omega)) hnot
   · rw [if_neg hi]
     refine Finset.sum_eq_zero fun j hj => ?_
     have hjl : j ≤ h := by simp only [Finset.mem_range] at hj; omega
-    simp [coeff_C_mul, coeff_X_pow, show i ≠ j by omega]
+    simp [coeff_X_pow, show i ≠ j by omega]
 
 private lemma one_sub_X_mul_invPoly_succ {s h : ℕ} (hs : 1 ≤ s) :
     X ^ (h + 1) ∣ (1 - X : ℤ[X]) * invPoly (s + 1) h - invPoly s h := by
@@ -292,10 +292,10 @@ private lemma one_sub_X_pow_mul_invPoly {s h : ℕ} (hs : 1 ≤ s) :
       rw [hsplit]
       exact dvd_add (dvd_mul_of_dvd_right hstep _) (ih hk1)
 
-private def Qpos (z s h : ℕ) : ℤ[X] :=
+private noncomputable def Qpos (z s h : ℕ) : ℤ[X] :=
   ∑ i ∈ Finset.range (h + 1), C (qCoeff z s i : ℤ) * X ^ i
 
-private def Qalt (z h : ℕ) : ℤ[X] :=
+private noncomputable def Qalt (z h : ℕ) : ℤ[X] :=
   ∑ l ∈ Finset.range (h + 1),
     C ((Nat.choose z l : ℤ) * (2 : ℤ) ^ l) * X ^ l * (1 - X : ℤ[X]) ^ (h - l)
 
@@ -331,7 +331,7 @@ private lemma Qpos_congr {z s : ℕ} (hs : 1 ≤ s) (hsz : s < z) :
     rw [coeff_sub]
     have h1 : ((1 + X : ℤ[X]) ^ z).coeff i = (Nat.choose z i : ℤ) := by
       rw [add_comm, add_pow]
-      simp only [one_pow, mul_one, finset_sum_coeff]
+      simp only [one_pow, mul_one, finsetSum_coeff]
       rw [Finset.sum_eq_single i]
       · rw [mul_comm (X ^ i), coeff_mul_X_pow', if_pos le_rfl, Nat.sub_self, coeff_natCast_ite, if_pos rfl]
       · intro j _ hne
@@ -342,9 +342,9 @@ private lemma Qpos_congr {z s : ℕ} (hs : 1 ≤ s) (hsz : s < z) :
         omega
     have h2 : Bz.coeff i = (Nat.choose z i : ℤ) := by
       dsimp [Bz]
-      rw [finset_sum_coeff, Finset.sum_eq_single i]
-      · simp [coeff_C_mul, coeff_X_pow]
-      · intro j _ hne; simp [coeff_C_mul, coeff_X_pow, Ne.symm hne]
+      rw [finsetSum_coeff, Finset.sum_eq_single i]
+      · simp [coeff_X_pow]
+      · intro j _ hne; simp [coeff_X_pow, Ne.symm hne]
       · intro hnot; exact absurd (Finset.mem_range.mpr (by omega)) hnot
     linarith
   have hQ : X ^ (h + 1) ∣ Bz * invPoly s h - Qpos z s h := by
@@ -361,16 +361,16 @@ private lemma Qpos_congr {z s : ℕ} (hs : 1 ≤ s) (hsz : s < z) :
       have hki : k ≤ i := by simp only [Finset.mem_range] at hk; omega
       have h1 : Bz.coeff k = (Nat.choose z k : ℤ) := by
         dsimp [Bz]
-        rw [finset_sum_coeff, Finset.sum_eq_single k]
-        · simp [coeff_C_mul, coeff_X_pow]
-        · intro j _ hne; simp [coeff_C_mul, coeff_X_pow, Ne.symm hne]
+        rw [finsetSum_coeff, Finset.sum_eq_single k]
+        · simp [coeff_X_pow]
+        · intro j _ hne; simp [coeff_X_pow, Ne.symm hne]
         · intro hnot; exact absurd (Finset.mem_range.mpr (by omega)) hnot
       rw [h1, coeff_invPoly, if_pos (by omega)]
     have hq_eq : (Qpos z s h).coeff i = (qCoeff z s i : ℤ) := by
       unfold Qpos
-      rw [finset_sum_coeff, Finset.sum_eq_single i]
-      · simp [coeff_C_mul, coeff_X_pow]
-      · intro j _ hne; simp [coeff_C_mul, coeff_X_pow, Ne.symm hne]
+      rw [finsetSum_coeff, Finset.sum_eq_single i]
+      · simp [coeff_X_pow]
+      · intro j _ hne; simp [coeff_X_pow, Ne.symm hne]
       · intro hnot; exact absurd (Finset.mem_range.mpr (by omega)) hnot
     linarith
   have hinv := one_sub_X_pow_mul_invPoly (s := s) (h := h) hs
@@ -391,7 +391,8 @@ private lemma qCoeff_sum {z s : ℕ} (hs : 1 ≤ s) (hsz : s < z) :
       have : (1 + X : ℤ[X]) = 2 * X + (1 - X) := by ring
       rw [this, add_pow]
       refine Finset.sum_congr rfl fun l _ => ?_
-      rw [mul_pow, show (2 : ℤ[X]) = C 2 by simp, ← map_pow, C_mul]
+      rw [mul_pow, show (2 : ℤ[X]) = C 2 by simp, ← map_pow,
+        show (Nat.choose z l : ℤ[X]) = C (Nat.choose z l : ℤ) by simp, C_mul]
       ring
     have hsplit_sum : (1 - X : ℤ[X]) ^ s * Qalt z h =
         ∑ l ∈ Finset.range (h + 1),
@@ -445,10 +446,10 @@ private lemma qCoeff_sum {z s : ℕ} (hs : 1 ≤ s) (hsz : s < z) :
   have heq_poly : Qpos z s h = Qalt z h := sub_eq_zero.mp hzero
   have heval := congrArg (Polynomial.eval (1 : ℤ)) heq_poly
   have hL : (Qpos z s h).eval (1 : ℤ) = ∑ i ∈ Finset.range (h + 1), (qCoeff z s i : ℤ) := by
-    unfold Qpos; simp [eval_finset_sum]
+    unfold Qpos; simp [eval_finsetSum]
   have hR : (Qalt z h).eval (1 : ℤ) = (2 : ℤ) ^ h * (Nat.choose z h : ℤ) := by
     unfold Qalt
-    simp only [eval_finset_sum, eval_mul, eval_C, eval_pow, eval_X, eval_sub, eval_one, sub_self,
+    simp only [eval_finsetSum, eval_mul, eval_C, eval_pow, eval_X, eval_sub, eval_one, sub_self,
       one_pow, mul_one]
     rw [Finset.sum_eq_single h]
     · simp; ring
@@ -460,7 +461,7 @@ private lemma qCoeff_sum {z s : ℕ} (hs : 1 ≤ s) (hsz : s < z) :
   exact_mod_cast heval
 
 /-- Homogenized polynomial evaluation `∑ k ≤ d, P.coeff k * A^k * B^(d - k)`. -/
-private def homEval (d : ℕ) (A B : ℤ) (P : ℤ[X]) : ℤ :=
+private noncomputable def homEval (d : ℕ) (A B : ℤ) (P : ℤ[X]) : ℤ :=
   ∑ k ∈ Finset.range (d + 1), P.coeff k * A ^ k * B ^ (d - k)
 
 private lemma homEval_sub (d : ℕ) (A B : ℤ) (P Q : ℤ[X]) :
@@ -472,12 +473,12 @@ private lemma homEval_sub (d : ℕ) (A B : ℤ) (P Q : ℤ[X]) :
 
 private lemma homEval_add_pow (d : ℕ) (A B : ℤ) :
     homEval d A B ((1 + X : ℤ[X]) ^ d) = (B + A) ^ d := by
-  rw [add_comm B A, add_pow]
   unfold homEval
+  conv_rhs => rw [add_comm B A, add_pow]
   refine Finset.sum_congr rfl fun k hk => ?_
   have h1 : ((1 + X : ℤ[X]) ^ d).coeff k = (Nat.choose d k : ℤ) := by
     rw [add_comm, add_pow]
-    simp only [one_pow, mul_one, finset_sum_coeff]
+    simp only [one_pow, mul_one, finsetSum_coeff]
     rw [Finset.sum_eq_single k]
     · rw [mul_comm (X ^ k), show ((Nat.choose d k : ℤ[X])) = C (Nat.choose d k : ℤ) by simp,
         coeff_C_mul_X_pow, if_pos rfl]
@@ -512,7 +513,7 @@ private lemma homEval_mul {d1 d2 : ℕ} (A B : ℤ) {P Q : ℤ[X]}
         obtain ⟨p, hp, rfl⟩ := Finset.mem_image.mp hq
         simp only [T, Finset.mem_product, Finset.mem_range] at hp
         simp only [S, Finset.mem_sigma, Finset.mem_range, Finset.mem_antidiagonal]
-        exact ⟨by omega, rfl⟩
+        exact ⟨by omega, trivial⟩
       · intro q hq hnot
         simp only [S, Finset.mem_sigma, Finset.mem_range, Finset.mem_antidiagonal] at hq
         have hout : ¬ (q.2.1 ≤ d1 ∧ q.2.2 ≤ d2) := by
@@ -520,7 +521,7 @@ private lemma homEval_mul {d1 d2 : ℕ} (A B : ℤ) {P Q : ℤ[X]}
           apply hnot
           refine Finset.mem_image.mpr ⟨q.2, ?_, ?_⟩
           · simp only [T, Finset.mem_product, Finset.mem_range]; omega
-          · cases q; dsimp at hq ⊢; subst hq; rfl
+          · cases q; dsimp at hq ⊢; rw [hq.2]
         by_cases h1 : d1 < q.2.1
         · rw [coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt hP h1)]; simp
         · have h2 : d2 < q.2.2 := by omega
@@ -554,6 +555,7 @@ theorem primitive_sec53_bound_small_h {U V c K z s : ℕ}
   set A : ℕ := r ^ 2
   set B : ℕ := s0 ^ 2
   set mg : ℕ := 2 / g
+  have hr_pos : 0 < r := by omega
   have hAB_pos : 0 < A ∧ 0 < B := ⟨by positivity, by positivity⟩
   have hBA : B < A := Nat.pow_lt_pow_left hs0r (by norm_num)
   have hA_ge4 : 4 ≤ A := by
@@ -579,6 +581,7 @@ theorem primitive_sec53_bound_small_h {U V c K z s : ℕ}
         rw [h2c, h2V, mul_pow, mul_pow, ← mul_assoc, ← pow_add, show h + s = z by omega,
           ← mul_add, heq]
       zify [hBA.le] at hnat
+      rw [add_comm (B : ℤ) (A : ℤ)]
       linarith
     rw [← hsub_eq]
     exact dvd_mul_of_dvd_right (by exact_mod_cast hAr) _
@@ -589,24 +592,25 @@ theorem primitive_sec53_bound_small_h {U V c K z s : ℕ}
     have hdiv := dvd_homEval_of_X_pow_dvd (d := z) (A : ℤ) (B : ℤ) (Qpos_congr hs1 hsz)
     rw [homEval_sub, homEval_add_pow] at hdiv
     have hQdeg : (Qpos z s h).natDegree ≤ h := Qpos_natDegree_le z s h
-    have h1deg : ((1 - X : ℤ[X]) ^ s).natDegree ≤ s :=
-      natDegree_pow_le.trans (by
-        have := (natDegree_sub_le (1 : ℤ[X]) X).trans (by simp [natDegree_one, natDegree_X])
-        nlinarith only [this])
+    have h1deg : ((1 - X : ℤ[X]) ^ s).natDegree ≤ s := by
+      have h1X : (1 - X : ℤ[X]).natDegree ≤ 1 :=
+        (natDegree_sub_le (1 : ℤ[X]) X).trans (by simp [natDegree_one, natDegree_X])
+      exact natDegree_pow_le.trans (by simpa using Nat.mul_le_mul_left s h1X)
     have hmul_eq : homEval z (A : ℤ) (B : ℤ) ((1 - X : ℤ[X]) ^ s * Qpos z s h) =
         homEval s (A : ℤ) (B : ℤ) ((1 - X : ℤ[X]) ^ s) *
         homEval h (A : ℤ) (B : ℤ) (Qpos z s h) := by
       have hz_eq : s + h = z := by omega
-      rw [← hz_eq]
-      exact homEval_mul (A : ℤ) (B : ℤ) h1deg hQdeg
+      have hmul := homEval_mul (A : ℤ) (B : ℤ) h1deg hQdeg
+      rwa [hz_eq] at hmul
     have hsub_ev : homEval s (A : ℤ) (B : ℤ) ((1 - X : ℤ[X]) ^ s) = ((B : ℤ) - (A : ℤ)) ^ s := by
-      have : (1 - X : ℤ[X]) = 1 + (-X) := by ring
-      rw [this, show (B : ℤ) - (A : ℤ) = (B : ℤ) + (-(A : ℤ)) by ring, add_pow]
+      have h1X : (1 - X : ℤ[X]) = 1 + (-X) := by ring
+      rw [h1X]
       unfold homEval
+      conv_rhs => rw [show (B : ℤ) - (A : ℤ) = (-(A : ℤ)) + (B : ℤ) by ring, add_pow]
       refine Finset.sum_congr rfl fun k hk => ?_
       have hc1 : ((1 + -X : ℤ[X]) ^ s).coeff k = (Nat.choose s k : ℤ) * (-1 : ℤ) ^ k := by
         rw [add_comm, add_pow]
-        simp only [one_pow, mul_one, finset_sum_coeff, neg_eq_neg_one_mul, mul_pow]
+        simp only [one_pow, mul_one, finsetSum_coeff, neg_eq_neg_one_mul, mul_pow]
         rw [Finset.sum_eq_single k]
         · rw [show ((-1 : ℤ[X]) ^ k * X ^ k * (Nat.choose s k : ℤ[X])) =
             C ((Nat.choose s k : ℤ) * (-1 : ℤ) ^ k) * X ^ k by
@@ -623,9 +627,9 @@ theorem primitive_sec53_bound_small_h {U V c K z s : ℕ}
         ∑ i ∈ Finset.range (h + 1), (qCoeff z s i : ℤ) * (A : ℤ) ^ i * (B : ℤ) ^ (h - i) := by
       unfold homEval Qpos
       refine Finset.sum_congr rfl fun i hi => ?_
-      rw [finset_sum_coeff, Finset.sum_eq_single i]
-      · simp [coeff_C_mul, coeff_X_pow]
-      · intro j _ hne; simp [coeff_C_mul, coeff_X_pow, Ne.symm hne]
+      rw [finsetSum_coeff, Finset.sum_eq_single i]
+      · simp [coeff_X_pow]
+      · intro j _ hne; simp [coeff_X_pow, Ne.symm hne]
       · intro hnot; exact absurd hi hnot
     rwa [hmul_eq, hsub_ev, hQ_ev] at hdiv
   set Sq : ℤ := ∑ i ∈ Finset.range (h + 1), (qCoeff z s i : ℤ) * (A : ℤ) ^ i * (B : ℤ) ^ (h - i)
@@ -687,23 +691,32 @@ theorem primitive_sec53_bound_small_h {U V c K z s : ℕ}
       (A : ℤ) ^ h * ((2 : ℤ) ^ h * (Nat.choose z h : ℤ) + 1) := by
     have hSq_nonneg : 0 ≤ Sq := le_trans (by positivity) hSq_ge
     have hmg_nonneg : 0 ≤ (mg : ℤ) ^ h := by positivity
-    rw [abs_lt]
+    have hterm_nn : (0 : ℤ) ≤ (2 : ℤ) ^ h * (Nat.choose z h : ℤ) * (A : ℤ) ^ h := by positivity
+    have hAh_pos : (0 : ℤ) < (A : ℤ) ^ h := by positivity
+    have hexp : (A : ℤ) ^ h * ((2 : ℤ) ^ h * (Nat.choose z h : ℤ) + 1) =
+        (2 : ℤ) ^ h * (Nat.choose z h : ℤ) * (A : ℤ) ^ h + (A : ℤ) ^ h := by ring
+    rw [hexp, abs_lt]
     constructor
     · rcases Nat.even_or_odd s with ⟨k, rfl⟩ | ⟨k, rfl⟩
       · have : (-1 : ℤ) ^ (k + k) = 1 := by rw [show k + k = 2 * k by ring, pow_mul]; norm_num
         rw [this, one_mul]
-        nlinarith only [hSq_nonneg, hmg_lt_A, show (0 : ℤ) ≤ (2 : ℤ) ^ h * (Nat.choose z h : ℤ) by positivity]
-      · have : (-1 : ℤ) ^ (2 * k + 1) = -1 := by rw [pow_succ, pow_mul]; norm_num
-        rw [this]; linarith only [hSq_le, hmg_lt_A]
-    · rcases Nat.even_or_odd s with ⟨k, rfl⟩ | ⟨k, rfl⟩
-      · have : (-1 : ℤ) ^ (k + k) = 1 := by rw [show k + k = 2 * k by ring, pow_mul]; norm_num
-        rw [this, one_mul]; linarith only [hSq_le, hmg_lt_A, show (0 : ℤ) < (A : ℤ) ^ h by positivity]
+        linarith only [hSq_nonneg, hmg_lt_A, hterm_nn, hAh_pos]
       · have : (-1 : ℤ) ^ (2 * k + 1) = -1 := by rw [pow_succ, pow_mul]; norm_num
         rw [this]
-        nlinarith only [hSq_nonneg, hmg_nonneg, hmg_lt_A, show (0 : ℤ) ≤ (2 : ℤ) ^ h * (Nat.choose z h : ℤ) by positivity]
+        linarith only [hSq_le, hmg_nonneg, hmg_lt_A, hAh_pos]
+    · rcases Nat.even_or_odd s with ⟨k, rfl⟩ | ⟨k, rfl⟩
+      · have : (-1 : ℤ) ^ (k + k) = 1 := by rw [show k + k = 2 * k by ring, pow_mul]; norm_num
+        rw [this, one_mul]
+        linarith only [hSq_le, hmg_nonneg, hAh_pos]
+      · have : (-1 : ℤ) ^ (2 * k + 1) = -1 := by rw [pow_succ, pow_mul]; norm_num
+        rw [this]
+        linarith only [hSq_nonneg, hmg_nonneg, hterm_nn, hAh_pos]
   have hle_abs : (A : ℤ) ^ (h + 1) ≤ |(-1 : ℤ) ^ s * Sq - (mg : ℤ) ^ h| := by
-    have h1 := Int.le_of_dvd (abs_pos.mpr hN_ne) (dvd_abs.mpr hdvd_N)
-    exact h1
+    have hdvd_abs : (A : ℤ) ^ (h + 1) ∣ |(-1 : ℤ) ^ s * Sq - (mg : ℤ) ^ h| := by
+      rcases abs_cases ((-1 : ℤ) ^ s * Sq - (mg : ℤ) ^ h) with ⟨h1, _⟩ | ⟨h1, _⟩
+      · rwa [h1]
+      · rw [h1]; exact dvd_neg.mpr hdvd_N
+    exact Int.le_of_dvd (abs_pos.mpr hN_ne) hdvd_abs
   have hA_lt : (A : ℤ) < (2 : ℤ) ^ h * (Nat.choose z h : ℤ) + 1 := by
     have hcmp : (A : ℤ) ^ h * (A : ℤ) < (A : ℤ) ^ h * ((2 : ℤ) ^ h * (Nat.choose z h : ℤ) + 1) := by
       rw [← pow_succ]; exact lt_of_le_of_lt hle_abs hN_abs_lt
@@ -739,7 +752,7 @@ theorem primitive_sec53_bound_large_s {U V c K z s : ℕ}
         have hle := Finset.sum_le_sum_of_subset (f := Nat.choose z) hsub
         rw [Finset.sum_pair hne, hsum] at hle
         exact hle
-      rw [Nat.choose_symm hsz.le] at h1
+      have hsym : Nat.choose z (z - s) = Nat.choose z s := Nat.choose_symm hsz.le
       have : 2 ^ z = 2 * 2 ^ (z - 1) := by rw [← pow_succ', Nat.sub_add_cancel (by omega)]
       omega
     have h1 : c < 2 ^ (z - s + 1) * 2 ^ (z - 1) :=
@@ -760,10 +773,10 @@ theorem primitive_sec53_bound_large_s {U V c K z s : ℕ}
         rcases le_total U V with hle | hle
         · rw [max_eq_right hle]
           calc V ^ (z + 1) ≤ V ^ s := Nat.pow_le_pow_right (by omega) (by omega)
-            _ < c ^ z := by have : 0 < U ^ K := by positivity; omega
+            _ < c ^ z := by have : 0 < U ^ K := pow_pos hp.1 K; omega
         · rw [max_eq_left hle]
           calc U ^ (z + 1) ≤ U ^ K := Nat.pow_le_pow_right (by omega) (by omega)
-            _ < c ^ z := by have : 0 < V ^ s := by positivity; omega
+            _ < c ^ z := by have : 0 < V ^ s := pow_pos hp.2.1 s; omega
       have hsq : c ^ (2 * (z + 1)) < 2 ^ (z + 1) * c ^ (2 * z) := by
         calc c ^ (2 * (z + 1)) = (c ^ 2) ^ (z + 1) := by rw [pow_mul]
           _ ≤ (2 * (max U V) ^ 2) ^ (z + 1) := Nat.pow_le_pow_left hmax_sq _
@@ -777,7 +790,7 @@ theorem primitive_sec53_bound_large_s {U V c K z s : ℕ}
       exact lt_of_lt_of_le hc2 (Nat.pow_le_pow_right (by norm_num) (by omega))
     · -- s = z: A^2 ∣ (A + B)^z - (A - B)^z
       have hs_eq : s = z := by omega
-      subst hs_eq
+      subst s
       obtain ⟨g, r, s0, hg, hs01, hs0r, hcop_rs, hadd, hsub, hU⟩ := pyth_param hp
       set A : ℕ := r ^ 2
       set B : ℕ := s0 ^ 2
@@ -915,6 +928,8 @@ theorem primitive_K_eq_2z_sub_1_bound {U V c z : ℕ}
   set A : ℕ := r ^ 2
   set B : ℕ := s0 ^ 2
   set mg : ℕ := 2 / g
+  have hVc : V < c := (Elementary.pyth_bounds hp).2.2.2.2.2
+  have hB_pos : 0 < B := pow_pos (by omega) 2
   have h2c : A + B = mg * c := by rcases hg with rfl | rfl <;> (dsimp [A, B, mg]; omega)
   have h2V : A - B = mg * V := by rcases hg with rfl | rfl <;> (dsimp [A, B, mg]; omega)
   have hBA : B < A := Nat.pow_lt_pow_left hs0r (by norm_num)
@@ -925,7 +940,7 @@ theorem primitive_K_eq_2z_sub_1_bound {U V c z : ℕ}
   have hmg_le2 : mg ≤ 2 := by rcases hg with rfl | rfl <;> decide
   have hmg_pos : 0 < mg := by rcases hg with rfl | rfl <;> decide
   have hB_pow : B ^ (2 * z - 1) < A := by
-    have h1 : U ^ (2 * z - 1) < c ^ z := by have : 0 < V := by omega; omega
+    have h1 : U ^ (2 * z - 1) < c ^ z := by have := hp.2.1; omega
     have hc_le : c < g * A := by
       rcases hg with rfl | rfl <;> omega
     have h3 : (g * r * s0) ^ (2 * z - 1) < (g * A) ^ z :=
@@ -954,37 +969,30 @@ theorem primitive_K_eq_2z_sub_1_bound {U V c z : ℕ}
               Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hmg_le2 _)
           _ < 2 ^ (z - 1) * A := Nat.mul_lt_mul_of_pos_left (by omega) (by positivity)
       have h2 : 2 ^ (z - 1) ≤ z * A ^ (z - 2) := by
-        have : 2 ^ (z - 1) = 2 * 2 ^ (z - 2) := by rw [← pow_succ', Nat.sub_add_cancel (by omega)]
+        have : 2 ^ (z - 1) = 2 * 2 ^ (z - 2) := by rw [← pow_succ', show z - 2 + 1 = z - 1 by omega]
         rw [this]
         calc 2 * 2 ^ (z - 2) ≤ z * 2 ^ (z - 2) := Nat.mul_le_mul_right _ (by omega)
           _ ≤ z * A ^ (z - 2) := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)
       calc mg ^ (z - 1) * (A - B) < 2 ^ (z - 1) * A := h1
         _ ≤ z * A ^ (z - 2) * A := Nat.mul_le_mul_right A h2
         _ = z * A ^ (z - 1) := by rw [mul_assoc, ← pow_succ, show z - 2 + 1 = z - 1 by omega]
-        _ ≤ z * A ^ (z - 1) * B := Nat.le_mul_of_pos_right _ (by positivity)
+        _ ≤ z * A ^ (z - 1) * B := Nat.le_mul_of_pos_right _ hB_pos
     have hadd_gt : A ^ z + z * A ^ (z - 1) * B ≤ (A + B) ^ z := by
-      rw [add_pow]
-      have hmem0 : 0 ∈ Finset.range (z + 1) := Finset.mem_range.mpr (by omega)
-      have hmem1 : 1 ∈ Finset.range (z + 1) := Finset.mem_range.mpr (by omega)
+      rw [add_comm A B, add_pow]
       have hsub : ({0, 1} : Finset ℕ) ⊆ Finset.range (z + 1) := by
         intro x hx; simp only [Finset.mem_insert, Finset.mem_singleton] at hx
-        rcases hx with rfl | rfl <;> assumption
+        simp only [Finset.mem_range]; rcases hx with rfl | rfl <;> omega
       have hle := Finset.sum_le_sum_of_subset
         (f := fun m => B ^ m * A ^ (z - m) * Nat.choose z m) hsub
       rw [Finset.sum_pair (by norm_num : (0 : ℕ) ≠ 1)] at hle
-      have : (∑ m ∈ Finset.range (z + 1), B ^ m * A ^ (z - m) * Nat.choose z m) = (A + B) ^ z := by
-        rw [add_comm A B, add_pow]
-      rw [this] at hle
-      simpa [Nat.choose_one_right, mul_comm, mul_left_comm, mul_assoc] using hle
+      simpa [Nat.choose_one_right, Nat.cast_id, mul_comm, mul_left_comm, mul_assoc] using hle
     set N := (A + B) ^ z - A ^ z - mg ^ (z - 1) * (A - B)
     have hN_pos : 0 < N := by dsimp [N]; omega
     have hN_lt : N < 2 * z * A ^ (z - 1) * B := by dsimp [N]; omega
     have hr_dvd_N : r ^ (2 * z - 1) ∣ N := by
       have hnat : mg ^ z * U ^ (2 * z - 1) + mg ^ (z - 1) * (A - B) = (A + B) ^ z := by
-        rw [h2c, h2V, mul_pow, ← mul_assoc, ← pow_add, show z - 1 + 1 = z by omega,
-          ← pow_one (mg * V), ← mul_add]
-        simp only [pow_one]
-        rw [heq]
+        rw [h2c, h2V, mul_pow, ← mul_assoc, ← pow_succ, show z - 1 + 1 = z by omega,
+          ← mul_add, heq]
       have hr_Az : r ^ (2 * z - 1) ∣ A ^ z := by
         calc r ^ (2 * z - 1) ∣ r ^ (2 * z) := pow_dvd_pow r (by omega)
           _ = A ^ z := by rw [← pow_mul]
@@ -1066,12 +1074,12 @@ theorem primitive_K_eq_2z_sub_1_elim_3_to_8 {U V c z : ℕ}
     omega
   have hcheck := checkPrim2zSub1_true
   unfold checkPrim2zSub1 at hcheck
-  simp only [List.all_eq_true, List.mem_range, bne_iff_ne, ne_eq, Bool.and_eq_true] at hcheck
+  simp only [List.all_eq_true, List.mem_range] at hcheck
   have hrow := hcheck (z - 3) (by omega) (r - 2) (by omega) (s0 - 1) (by omega)
   simp only [show z - 3 + 3 = z by omega, show r - 2 + 2 = r by omega,
-    show s0 - 1 + 1 = s0 by omega] at hrow
-  have hgcd_eq : Nat.gcd r s0 = 1 := hcop_rs.gcd_eq_one
-  simp only [hgcd_eq, decide_false, Bool.false_eq_true, ↓reduceIte] at hrow
+    show s0 - 1 + 1 = s0 by omega, hcop_rs.gcd_eq_one, bne_self_eq_false,
+    Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true] at hrow
+  have hVc : V < c := (Elementary.pyth_bounds hp).2.2.2.2.2
   rcases hg with rfl | rfl
   · have hpar : (r + s0) % 2 = 0 := by
       have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by
@@ -1081,16 +1089,16 @@ theorem primitive_K_eq_2z_sub_1_elim_3_to_8 {U V c z : ℕ}
       have hs2 : s0 ^ 2 % 2 = s0 % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt s0 (by omega : 0 < 2); interval_cases s0 % 2 <;> norm_num
       omega
     have h1 := hrow.1
-    simp only [hpar, beq_self_eq_true, ↓reduceIte, Bool.not_eq_true', beq_eq_false_iff_ne] at h1
-    have hc_eq : (r * r + s0 * s0) / 2 = c := by nlinarith only [hadd, hsub]
-    have hV_eq : (r * r - s0 * s0) / 2 = V := by nlinarith only [hadd, hsub]
+    simp only [hpar, beq_self_eq_true, ↓reduceIte, bne_iff_ne, ne_eq] at h1
+    have hc_eq : (r * r + s0 * s0) / 2 = c := by rw [← sq, ← sq]; omega
+    have hV_eq : (r * r - s0 * s0) / 2 = V := by rw [← sq, ← sq]; omega
     have hU_eq : r * s0 = U := by linarith only [hU]
     simp only [hc_eq, hV_eq, hU_eq] at h1
     exact h1 heq
   · have h2 := hrow.2
-    simp only [Bool.not_eq_true', beq_eq_false_iff_ne] at h2
-    have hc_eq : r * r + s0 * s0 = c := by nlinarith only [hadd, hsub]
-    have hV_eq : r * r - s0 * s0 = V := by nlinarith only [hadd, hsub]
+    simp only [bne_iff_ne, ne_eq] at h2
+    have hc_eq : r * r + s0 * s0 = c := by rw [← sq, ← sq]; omega
+    have hV_eq : r * r - s0 * s0 = V := by rw [← sq, ← sq]; omega
     have hU_eq : 2 * r * s0 = U := by linarith only [hU]
     simp only [hc_eq, hV_eq, hU_eq] at h2
     exact h2 heq

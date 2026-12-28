@@ -68,7 +68,7 @@ def primBoxCap (K z s : ℕ) : ℕ :=
   else if s = 2 ∧ z = 7 then 1520
   else if s = 2 ∧ z = 8 then 110
   else if s = 2 ∧ 9 ≤ z then 33
-  else if 3 ≤ s ∧ z = 6 then 165
+  else if 3 ≤ s ∧ z = 6 then 500
   else if 3 ≤ s ∧ 7 ≤ z then 75
   else 7168
 
@@ -85,7 +85,7 @@ def scaledBoxCap (K z s : ℕ) : ℕ :=
   else if z = 8 then 245
   else if z = 7 ∧ s = 2 then 1900
   else if z = 7 then 75
-  else if (K, z, s) = (6, 5, 4) then 1135
+  else if (K, z, s) = (6, 5, 4) then 1150
   else if (K, z, s) = (7, 5, 3) then 3750
   else if (K, z, s) = (7, 5, 4) then 1700
   else if (K, z, s) = (7, 6, 2) then 700000000
@@ -136,10 +136,9 @@ private lemma prim_z_ge_three_elim (certs : FiniteCertificates)
     · have hs_eq1 : s = 1 := by omega
       have hbd := (HexFiberAnalytic.primitive_hex_c_bounds hp (by omega) hz18 hKz hs1 heq).2.2.2.1 ⟨hs_eq1, by omega⟩
       have hcap : c ≤ primBoxCap K z s := by
-        unfold primBoxCap
         subst hz_eq18 hs_eq1
-        norm_num
-        exact hbd
+        simp only [primBoxCap]
+        split_ifs <;> first | omega | exact hbd
       exact certs.prim_bounded U V c K z s hp hz3 hz18 hKz hs1 hcap heq
   -- Now 3 ≤ z ≤ 17
   have hz17 : z ≤ 17 := by omega
@@ -230,7 +229,7 @@ private lemma prim_z_ge_three_elim (certs : FiniteCertificates)
           (K, z, s) = (10, 6, 1) ∨ (K, z, s) = (8, 6, 2) ∨ (K, z, s) = (9, 6, 2) ∨
           (K, z, s) = (9, 7, 1) ∨ (K, z, s) = (10, 7, 1) ∨ (K, z, s) = (11, 7, 1) ∨
           (K, z, s) = (12, 7, 1) := by
-        omega
+        simp only [Prod.mk.injEq]; omega
       simp only [List.mem_cons, List.not_mem_nil, or_false]
       exact hcases
     exact certs.prim_char0_13 U V c K z s hp hmem heq
@@ -326,7 +325,7 @@ theorem jesmanowicz_general (certs : FiniteCertificates)
             · exact hb.2.2.2.2.2.2.2.2.2.1 h10
             · exact hb.2.2.2.2.2.2.2.2.2.2 ⟨h11, by
                 have := hr.hs_pos; have := hs71; omega⟩
-            · omega
+            all_goals omega
           exact certs.scaled_bounded a b c n K z s U V1 V2 hprim hn2 hr (by omega) (by omega) hcap
             (fun h => by simp only [Prod.mk.injEq] at h; omega)
       -- Now 2 ≤ z ≤ 6: exact 55-signature partition!
@@ -334,11 +333,10 @@ theorem jesmanowicz_general (certs : FiniteCertificates)
       have hmem55 : (K, z, s) ∈ Reduction.all55 := by
         unfold Reduction.all55
         simp only [List.mem_flatMap, List.mem_map, List.mem_range, Prod.mk.injEq]
-        refine ⟨z - 2, by omega, s - 1, by have := hr.hs_pos; have := hr.hs_lt_z; omega,
-          K - (z + 1), by have := hr.hz_lt_K; have := hr.hK_le; omega, ?_, ?_, ?_⟩
-        · have := hr.hz_lt_K; omega
-        · omega
-        · have := hr.hs_pos; omega
+        refine ⟨z, ⟨z - 2, by omega, by omega⟩,
+          s, ⟨s - 1, by have := hr.hs_pos; have := hr.hs_lt_z; omega, by have := hr.hs_pos; omega⟩,
+          K, ⟨K - (z + 1), by have := hr.hz_lt_K; have := hr.hK_le; omega, by have := hr.hz_lt_K; omega⟩,
+          rfl, rfl, rfl⟩
       have hcov := Reduction.partition_55_cover
       rw [List.all_eq_true] at hcov
       have hrow := hcov (K, z, s) hmem55

@@ -124,7 +124,7 @@ private lemma scaled_primSum {a b c n K z s U V1 V2 : ℕ}
       have : p ∣ n ^ (z - s) := dvd_pow hpn (by have := hr.hs_lt_z; omega)
       rw [← hr.hV1_eq] at this
       exact pp.dvd_of_dvd_pow this
-    exact pp.not_dvd_one (hr.hV_cop.gcd_eq_one ▸ Nat.dvd_gcd hV1p hpV2)
+    exact pp.not_dvd_one (hr.cop_V1_V2.gcd_eq_one ▸ Nat.dvd_gcd hV1p hpV2)
   exact ⟨pow_pos hp.2.2.1 z, by positivity, pow_pos hr.hV2_pos s,
     (hU_cop_c.symm.pow_right K |>.mul_right (hn_cop_c.symm.pow_right _)).pow_left z,
     ((hU_cop_V2.pow_left K).mul_left (hn_cop_V2.pow_left _)).pow_right s,
@@ -187,6 +187,7 @@ private lemma score_L_lt_half_bound {q : ℝ} (hq : 1 < q)
       rw [min_eq_right hsc_m_le]
     have hopt4_eq : optRate q false 4 = score q (hex.weightLog false) 1 (1 - 2 / (4 : ℝ)) / 2 := by
       unfold optRate
+      push_cast
       have hsc4 : score q (hex.weightLog false) 1 (1 - 2 / (4 : ℝ)) ≤ 1 - 2 / (4 : ℝ) := by
         have hmono : score q (hex.weightLog false) 1 (1 - 2 / (4 : ℝ)) ≤
             score q (hex.weightLog false) 1 1 := by
@@ -253,90 +254,112 @@ private lemma score_L_lt_half_bound {q : ℝ} (hq : 1 < q)
 private lemma rawLoss_mono_rate {q i j : ℝ} {s : Bool} {m : ℕ} (hij : i ≤ j) :
     rawLoss q s i m ≤ rawLoss q s j m := by
   unfold rawLoss
-  split_ifs with h0 h4
+  split_ifs with h0 h4 h1
   · exact le_rfl
   · refine max_le_max_left 0 ?_
     exact mul_le_mul_of_nonneg_right (by linarith) (Nat.cast_nonneg m)
   · nlinarith only [hij, show (0 : ℝ) ≤ (m : ℝ) by positivity]
+  · nlinarith only [hij, show (0 : ℝ) ≤ (m : ℝ) by positivity]
 
 /-! ## 3. Master reusable `Global.hex` wrappers -/
 
-private lemma prim_hex_logc_bound {U V c K z s : ℕ}
-    (hp : PythPrim U V c) (hz3 : 3 ≤ z) (hKz : z < K) (hs1 : 1 ≤ s)
-    (heq : U ^ K + V ^ s = c ^ z)
+private lemma prim_log_2 : log (2 : ℝ) ≤ 69316 / 100000 := by beal_num
+private lemma prim_log_5_4 : log (5 / 4 : ℝ) ≤ 22315 / 100000 := by beal_num
+
+private lemma prim_hex_logc_bound {U V c K z s z0 : ℕ}
+    (hp : PythPrim U V c) (hz04 : 4 ≤ z0) (hz0le : z0 ≤ z) (hKz : z < K) (hs1 : 1 ≤ s)
+    (hsz : s < z) (heq : U ^ K + V ^ s = c ^ z)
     {q rA rJ oh loss_c eps_log B : ℝ}
     (hq : 1 < q)
-    (hrA : rA ≤ optRate q true (if s < z then z + 1 else z))
-    (hrJ : rJ ≤ optRate q false z)
+    (hrA : rA ≤ optRate q true (z0 + 1))
+    (hrJ : rJ ≤ optRate q false z0)
     (hoh : overheadQ q ≤ oh)
     (hloss_c : primeSum (lossAtC (V ^ s)) ≤ loss_c * log (c : ℝ))
+    (hloss_nn : 0 ≤ loss_c)
     (hlog_A : (z : ℝ) * log (c : ℝ) - eps_log ≤ log ((U ^ K : ℕ) : ℝ))
-    (hlog_ht : logHt (c ^ z) (U ^ K) (V ^ s) ≤ (z : ℝ) * log (c : ℝ) + (if s < z then 0 else log 2))
+    (heps_nn : 0 ≤ eps_log)
     (hrA_nn : 0 ≤ rA)
-    (hsl1 : 0 < (rA + rJ - 1 / 3) * (z : ℝ) - loss_c)
-    (hsl2 : 0 < (rA + rJ) * (z : ℝ) - loss_c)
-    (hB1 : (oh + rA * eps_log + rJ * 0) / ((rA + rJ - 1 / 3) * (z : ℝ) - loss_c) ≤ B)
-    (hB2 : min (30 / (z : ℝ)) ((10 + oh + rA * eps_log) / ((rA + rJ) * (z : ℝ) - loss_c)) ≤ B)
-    (hsz : s < z) :
+    (hsl1 : 0 < (rA + rJ - 1 / 3) * (z0 : ℝ) - loss_c)
+    (hsl2 : 0 < (rA + rJ) * (z0 : ℝ) - loss_c)
+    (hB1 : (oh + rA * eps_log) / ((rA + rJ - 1 / 3) * (z0 : ℝ) - loss_c) ≤ B)
+    (hB2 : min (30 / (z0 : ℝ)) ((10 + oh + rA * eps_log) / ((rA + rJ) * (z0 : ℝ) - loss_c)) ≤ B) :
     log (c : ℝ) ≤ B := by
+  have hz4 : 4 ≤ z := hz04.trans hz0le
+  have hz0R : (4 : ℝ) ≤ (z0 : ℝ) := by exact_mod_cast hz04
+  have hzR : (z0 : ℝ) ≤ (z : ℝ) := by exact_mod_cast hz0le
   have hps : PrimitiveSum (U ^ K) (c ^ z) (V ^ s) := (prim_primSum hp heq).bac
-  have hC2 : (V ^ s).factorization 2 ≠ 1 := by
-    have hV2 := (pyth_leg_fact_two_ne_one hp).2
-    have h1 := coprime_factor_pow_fact_two_ne_one (V := V) (V1 := 1) (V2 := V) (s := s)
-      (by norm_num) hp.2.1 (by simp) (one_mul V) hV2
-    exact h1
+  have hC2 : (V ^ s).factorization 2 ≠ 1 :=
+    coprime_factor_pow_fact_two_ne_one (V := V) (V1 := 1) (V2 := V) (s := s)
+      (by norm_num) hp.2.1 (by simp) (one_mul V) (pyth_leg_fact_two_ne_one hp).2
   have hfullA : Full (z + 1) (U ^ K) := (Full.pow hp.1 K).mono (by omega)
   have hfullJ : Full z (c ^ z) := Full.pow hp.2.2.1 z
-  have hz1 : 4 ≤ z + 1 := by omega
   have hlA0 : primeSum (lossAtOpt q true rA (U ^ K)) = 0 :=
-    lossAtOpt_zero_of_full hq hz1 hfullA (by simpa [hsz] using hrA)
-  -- Wait: for z = 3, Full 3 doesn't have 4 ≤ z; our callers all have z ≥ 4!
-  by_cases hz4 : 4 ≤ z
-  · have hlJ0 : primeSum (lossAtOpt q false rJ (c ^ z)) = 0 :=
-      lossAtOpt_zero_of_full hq hz4 hfullJ hrJ
-    have hg := degreeSixQ_of_global_opt gH hps hC2 hq (i := rA) (j := rJ)
-    rw [hlA0, hlJ0, sub_zero, sub_zero] at hg
-    have hJlog : log ((c ^ z : ℕ) : ℝ) = (z : ℝ) * log (c : ℝ) := log_pow_eq c z
-    have hht_eq : logHt (U ^ K) (c ^ z) (V ^ s) = (z : ℝ) * log (c : ℝ) := by
-      unfold logHt
-      have hmax : max (U ^ K) (max (c ^ z) (V ^ s)) = c ^ z := by omega
-      rw [hmax, log_pow_eq]
-    rw [hJlog, hht_eq] at hg
-    have hcomb : ((rA + rJ) * (z : ℝ) - loss_c) * log (c : ℝ) ≤
-        max ((z : ℝ) * log (c : ℝ) / 3) 10 + oh + rA * eps_log := by
-      nlinarith only [hg, hloss_c, hlog_A, hoh, hrA_nn]
-    by_cases hcase : (z : ℝ) * log (c : ℝ) / 3 ≤ 10
-    · have h1 : log (c : ℝ) ≤ 30 / (z : ℝ) := by
-        rw [le_div_iff₀ (by exact_mod_cast (show 0 < z by omega) : (0 : ℝ) < z)]
-        linarith
-      have h2 : log (c : ℝ) ≤ (10 + oh + rA * eps_log) / ((rA + rJ) * (z : ℝ) - loss_c) := by
-        rw [le_div_iff₀ hsl2]
-        rw [max_eq_right hcase] at hcomb
-        linarith
-      exact (le_min h1 h2).trans hB2
-    · push Not at hcase
-      have h1 : log (c : ℝ) ≤ (oh + rA * eps_log + rJ * 0) / ((rA + rJ - 1 / 3) * (z : ℝ) - loss_c) := by
-        rw [le_div_iff₀ hsl1]
-        rw [max_eq_left hcase.le] at hcomb
-        linarith
-      exact h1.trans hB1
-  · exfalso; omega
+    lossAtOpt_zero_of_full hq (by omega) hfullA (hrA.trans (optRate_mono hq (by omega) (by omega)))
+  have hlJ0 : primeSum (lossAtOpt q false rJ (c ^ z)) = 0 :=
+    lossAtOpt_zero_of_full hq hz4 hfullJ (hrJ.trans (optRate_mono hq hz04 hz0le))
+  have hg := degreeSixQ_of_global_opt gH hps hC2 hq (i := rA) (j := rJ)
+  rw [hlA0, hlJ0, sub_zero, sub_zero] at hg
+  have hJlog : log ((c ^ z : ℕ) : ℝ) = (z : ℝ) * log (c : ℝ) := log_pow_eq c z
+  have hht_eq : logHt (U ^ K) (c ^ z) (V ^ s) = (z : ℝ) * log (c : ℝ) := by
+    unfold logHt
+    have hmax : max (U ^ K) (max (c ^ z) (V ^ s)) = c ^ z := by omega
+    rw [hmax, log_pow_eq]
+  rw [hJlog, hht_eq] at hg
+  have hcomb : ((rA + rJ) * (z : ℝ) - loss_c) * log (c : ℝ) ≤
+      max ((z : ℝ) * log (c : ℝ) / 3) 10 + oh + rA * eps_log := by
+    nlinarith only [hg, hloss_c, hlog_A, hoh, hrA_nn]
+  have hoh_nn : 0 ≤ oh := by
+    unfold overheadQ at hoh
+    linarith [log_pos (by norm_num : (1 : ℝ) < 2), log_pos (by norm_num : (1 : ℝ) < 3),
+      le_max_left (0 : ℝ) (log 3 + budget q)]
+  have hpos_r : 0 < rA + rJ := by nlinarith only [hsl2, hloss_nn, hz0R]
+  have hpos_r' : 0 < rA + rJ - 1 / 3 := by nlinarith only [hsl1, hloss_nn, hz0R]
+  have hsl1_z : 0 < (rA + rJ - 1 / 3) * (z : ℝ) - loss_c := by nlinarith only [hsl1, hzR, hpos_r']
+  have hsl2_z : 0 < (rA + rJ) * (z : ℝ) - loss_c := by nlinarith only [hsl2, hzR, hpos_r]
+  have hnum_nn : 0 ≤ oh + rA * eps_log := by nlinarith only [hoh_nn, hrA_nn, heps_nn]
+  by_cases hcase : (z : ℝ) * log (c : ℝ) / 3 ≤ 10
+  · have h1 : log (c : ℝ) ≤ 30 / (z : ℝ) := by
+      rw [le_div_iff₀ (by linarith : (0 : ℝ) < z)]
+      linarith
+    have h2 : log (c : ℝ) ≤ (10 + oh + rA * eps_log) / ((rA + rJ) * (z : ℝ) - loss_c) := by
+      rw [le_div_iff₀ hsl2_z]
+      rw [max_eq_right hcase] at hcomb
+      linarith
+    refine (le_min h1 h2).trans ((min_le_min ?_ ?_).trans hB2)
+    · exact div_le_div_of_nonneg_left (by norm_num) (by linarith) hzR
+    · exact div_le_div_of_nonneg_left (by linarith) hsl2 (by nlinarith only [hzR, hpos_r])
+  · push Not at hcase
+    have h1 : log (c : ℝ) ≤ (oh + rA * eps_log) / ((rA + rJ - 1 / 3) * (z : ℝ) - loss_c) := by
+      rw [le_div_iff₀ hsl1_z]
+      rw [max_eq_left hcase.le] at hcomb
+      linarith
+    exact h1.trans ((div_le_div_of_nonneg_left hnum_nn hsl1 (by nlinarith only [hzR, hpos_r'])).trans hB1)
 
-private lemma prim_hex_logc_bound_large_s {U V c K z s : ℕ}
-    (hp : PythPrim U V c) (hz4 : 4 ≤ z) (hKz : z < K) (hs_ge : z ≤ s)
+private lemma prim_hex_logc_bound_large_s {U V c K z s z0 : ℕ}
+    (hp : PythPrim U V c) (hz04 : 4 ≤ z0) (hz0le : z0 ≤ z) (hKz : z < K) (hs_ge : z ≤ s)
     (heq : U ^ K + V ^ s = c ^ z)
     {q rA rJ oh B : ℝ}
     (hq : 1 < q)
-    (hrA : rA ≤ optRate q true z)
-    (hrJ : rJ ≤ optRate q false z)
+    (hrA : rA ≤ optRate q true z0)
+    (hrJ : rJ ≤ optRate q false z0)
     (hoh : overheadQ q ≤ oh)
     (hrA_nn : 0 ≤ rA)
-    (hsl1 : 0 < (rA + rJ - 1 / 3) * (z : ℝ))
-    (hsl2 : 0 < (rA + rJ) * (z : ℝ))
-    (hB1 : (oh + rA * log 2) / ((rA + rJ - 1 / 3) * (z : ℝ)) ≤ B)
-    (hB2 : min (30 / (z : ℝ)) ((10 + oh + rA * log 2) / ((rA + rJ) * (z : ℝ))) ≤ B) :
+    (hsl1 : 0 < (rA + rJ - 1 / 3) * (z0 : ℝ))
+    (hsl2 : 0 < (rA + rJ) * (z0 : ℝ))
+    (hB1 : (oh + rA * (69316 / 100000)) / ((rA + rJ - 1 / 3) * (z0 : ℝ)) ≤ B)
+    (hB2 : min (30 / (z0 : ℝ)) ((10 + oh + rA * (69316 / 100000)) / ((rA + rJ) * (z0 : ℝ))) ≤ B) :
     log (c : ℝ) ≤ B := by
-  -- Swap U^K and V^s so that A is the larger term ≥ c^z / 2!
+  have hz4 : 4 ≤ z := hz04.trans hz0le
+  have hz0R : (4 : ℝ) ≤ (z0 : ℝ) := by exact_mod_cast hz04
+  have hzR : (z0 : ℝ) ≤ (z : ℝ) := by exact_mod_cast hz0le
+  have hoh_nn : 0 ≤ oh := by
+    unfold overheadQ at hoh
+    linarith [log_pos (by norm_num : (1 : ℝ) < 2), log_pos (by norm_num : (1 : ℝ) < 3),
+      le_max_left (0 : ℝ) (log 3 + budget q)]
+  have hpos_r : 0 < rA + rJ := by nlinarith only [hsl2, hz0R]
+  have hpos_r' : 0 < rA + rJ - 1 / 3 := by nlinarith only [hsl1, hz0R]
+  have hsl1_z : 0 < (rA + rJ - 1 / 3) * (z : ℝ) := by nlinarith only [hsl1, hzR, hpos_r']
+  have hsl2_z : 0 < (rA + rJ) * (z : ℝ) := by nlinarith only [hsl2, hzR, hpos_r]
   have hlarge : c ^ z ≤ 2 * U ^ K ∨ c ^ z ≤ 2 * V ^ s := by omega
   have hstep : ∀ {A_b A_e J_b J_e : ℕ},
       PythPrim A_b J_b c → z ≤ A_e → z ≤ J_e →
@@ -347,34 +370,41 @@ private lemma prim_hex_logc_bound_large_s {U V c K z s : ℕ}
       coprime_factor_pow_fact_two_ne_one (V := J_b) (V1 := 1) (V2 := J_b) (s := J_e)
         (by norm_num) hpp.2.1 (by simp) (one_mul J_b) (pyth_leg_fact_two_ne_one hpp).2
     have hlA0 : primeSum (lossAtOpt q true rA (A_b ^ A_e)) = 0 :=
-      lossAtOpt_zero_of_full hq hz4 ((Full.pow hpp.1 A_e).mono hAe) hrA
+      lossAtOpt_zero_of_full hq hz4 ((Full.pow hpp.1 A_e).mono hAe)
+        (hrA.trans (optRate_mono hq hz04 hz0le))
     have hlJ0 : primeSum (lossAtOpt q false rJ (c ^ z)) = 0 :=
-      lossAtOpt_zero_of_full hq hz4 (Full.pow hpp.2.2.1 z) hrJ
+      lossAtOpt_zero_of_full hq hz4 (Full.pow hpp.2.2.1 z)
+        (hrJ.trans (optRate_mono hq hz04 hz0le))
     have hlC0 : primeSum (lossAtC (J_b ^ J_e)) = 0 :=
       primeSum_lossAtC_pow_ge_three (by omega)
     have hg := degreeSixQ_of_global_opt gH hps hC2 hq (i := rA) (j := rJ)
     rw [hlA0, hlJ0, hlC0, sub_zero, sub_zero, sub_zero] at hg
+    have hcz_pos : (0 : ℝ) < ((c ^ z : ℕ) : ℝ) := by exact_mod_cast pow_pos hpp.2.2.1 z
+    have hAb_pos : (0 : ℝ) < ((A_b ^ A_e : ℕ) : ℝ) := by exact_mod_cast pow_pos hpp.1 A_e
     have hlogA : (z : ℝ) * log (c : ℝ) - log 2 ≤ log ((A_b ^ A_e : ℕ) : ℝ) := by
       have h1 : ((c ^ z : ℕ) : ℝ) ≤ 2 * ((A_b ^ A_e : ℕ) : ℝ) := by exact_mod_cast hhalf
-      have h2 := Real.log_le_log (by positivity : (0 : ℝ) < (c ^ z : ℕ)) h1
-      rw [log_pow_eq, Real.log_mul (by norm_num) (by positivity)] at h2
+      have h2 := Real.log_le_log hcz_pos h1
+      rw [log_pow_eq c z, Real.log_mul (by norm_num) hAb_pos.ne'] at h2
       linarith
     have hht : logHt (A_b ^ A_e) (c ^ z) (J_b ^ J_e) = (z : ℝ) * log (c : ℝ) := by
       unfold logHt; rw [show max (A_b ^ A_e) (max (c ^ z) (J_b ^ J_e)) = c ^ z by omega, log_pow_eq]
-    rw [log_pow_eq, hht] at hg
+    rw [log_pow_eq c z, hht] at hg
     have hcomb : (rA + rJ) * (z : ℝ) * log (c : ℝ) ≤
-        max ((z : ℝ) * log (c : ℝ) / 3) 10 + oh + rA * log 2 := by
-      nlinarith only [hg, hlogA, hoh, hrA_nn]
+        max ((z : ℝ) * log (c : ℝ) / 3) 10 + oh + rA * (69316 / 100000) := by
+      nlinarith only [hg, hlogA, hoh, hrA_nn, prim_log_2]
+    have hnum_nn : 0 ≤ oh + rA * (69316 / 100000) := by nlinarith only [hoh_nn, hrA_nn]
     by_cases hcase : (z : ℝ) * log (c : ℝ) / 3 ≤ 10
     · have h1 : log (c : ℝ) ≤ 30 / (z : ℝ) := by
-        rw [le_div_iff₀ (by exact_mod_cast (show 0 < z by omega) : (0 : ℝ) < z)]; linarith
-      have h2 : log (c : ℝ) ≤ (10 + oh + rA * log 2) / ((rA + rJ) * (z : ℝ)) := by
-        rw [le_div_iff₀ hsl2]; rw [max_eq_right hcase] at hcomb; linarith
-      exact (le_min h1 h2).trans hB2
+        rw [le_div_iff₀ (by linarith : (0 : ℝ) < z)]; linarith
+      have h2 : log (c : ℝ) ≤ (10 + oh + rA * (69316 / 100000)) / ((rA + rJ) * (z : ℝ)) := by
+        rw [le_div_iff₀ hsl2_z]; rw [max_eq_right hcase] at hcomb; linarith
+      refine (le_min h1 h2).trans ((min_le_min ?_ ?_).trans hB2)
+      · exact div_le_div_of_nonneg_left (by norm_num) (by linarith) hzR
+      · exact div_le_div_of_nonneg_left (by linarith) hsl2 (by nlinarith only [hzR, hpos_r])
     · push Not at hcase
-      have h1 : log (c : ℝ) ≤ (oh + rA * log 2) / ((rA + rJ - 1 / 3) * (z : ℝ)) := by
-        rw [le_div_iff₀ hsl1]; rw [max_eq_left hcase.le] at hcomb; linarith
-      exact h1.trans hB1
+      have h1 : log (c : ℝ) ≤ (oh + rA * (69316 / 100000)) / ((rA + rJ - 1 / 3) * (z : ℝ)) := by
+        rw [le_div_iff₀ hsl1_z]; rw [max_eq_left hcase.le] at hcomb; linarith
+      exact h1.trans ((div_le_div_of_nonneg_left hnum_nn hsl1 (by nlinarith only [hzR, hpos_r'])).trans hB1)
   rcases hlarge with h1 | h2
   · exact hstep hp hKz.le hs_ge heq h1
   · exact hstep ⟨hp.2.1, hp.1, hp.2.2.1, hp.2.2.2.1.symm, by linarith [hp.2.2.2.2]⟩
@@ -399,7 +429,7 @@ private lemma prim_eps_log_bound {U V c K z s : ℕ}
     have h2 : ((U ^ K : ℕ) : ℝ) + ((V ^ s : ℕ) : ℝ) = ((c ^ z : ℕ) : ℝ) := by exact_mod_cast heq
     have h5p : (0 : ℝ) < (5 ^ (z - s) : ℝ) := by positivity
     rw [div_mul_eq_mul_div, div_le_iff₀ h5p]
-    linarith
+    nlinarith only [h1, h2]
   have hlog := Real.log_le_log (by positivity) hineq
   rw [Real.log_mul (by positivity) (by positivity), log_pow_eq] at hlog
   have hinv : log (((5 ^ (z - s) : ℝ) - 1) / (5 ^ (z - s) : ℝ)) =
@@ -517,8 +547,8 @@ private lemma scaled_loss_le_of_uniform' {a b c n K z s U V1 V2 : ℕ}
     Nat.div_pos (Nat.le_of_dvd (by have := hr.hs_lt_z; omega) (Nat.gcd_dvd_right _ _))
       (Nat.gcd_pos_of_pos_left _ (by have := hr.hs_pos; omega))
   have hm1 : 1 ≤ (K - z) * (s / Nat.gcd s (z - s)) * k := by
-    have : 1 ≤ K - z := by have := hr.hz_lt_K; omega
-    nlinarith only [this, hs'_pos, hk]
+    have hKz1 : 1 ≤ K - z := by have := hr.hz_lt_K; omega
+    exact Nat.mul_pos (Nat.mul_pos hKz1 hs'_pos) (by omega)
   have hkr1 : (1 : ℝ) ≤ ((k * ((z - s) / Nat.gcd s (z - s)) : ℕ) : ℝ) := by
     exact_mod_cast (show 1 ≤ k * ((z - s) / Nat.gcd s (z - s)) by nlinarith only [hk, hr'_pos])
   exact (hunif _ hm1).trans (by nlinarith only [hkr1, hα])
@@ -538,9 +568,9 @@ private lemma scaled_hex_core {a b c n K z s U V1 V2 : ℕ}
       primeSum (lossAtC (V2 ^ s)) ≤ α * log (c : ℝ))
     (hsl1 : 0 < (rA + rJ - 1 / 3) * (z : ℝ) - α)
     (hsl2 : 0 < (rA + rJ) * (z : ℝ) - α)
-    (hB1 : (oh + (if orient then rA else rJ) * log (5 / 4 : ℝ)) /
+    (hB1 : (oh + (if orient then rA else rJ) * (22315 / 100000)) /
       ((rA + rJ - 1 / 3) * (z : ℝ) - α) ≤ B)
-    (hB2 : min (30 / (z : ℝ)) ((10 + oh + (if orient then rA else rJ) * log (5 / 4 : ℝ)) /
+    (hB2 : min (30 / (z : ℝ)) ((10 + oh + (if orient then rA else rJ) * (22315 / 100000)) /
       ((rA + rJ) * (z : ℝ) - α)) ≤ B) :
     log (c : ℝ) ≤ B := by
   have ⟨_, _, hc5, _, hac, hbc⟩ := pyth_bounds hp
@@ -567,25 +597,29 @@ private lemma scaled_hex_core {a b c n K z s U V1 V2 : ℕ}
   have hC2 : (V2 ^ s).factorization 2 ≠ 1 := by
     have ⟨ha2, hb2⟩ := pyth_leg_fact_two_ne_one hp
     rcases hr.uv_perm with ⟨_, hmul⟩ | ⟨_, hmul⟩
-    · exact coprime_factor_pow_fact_two_ne_one (by have := hr.hV1_gt; omega) hr.hV2_pos hr.hV_cop hmul hb2
-    · exact coprime_factor_pow_fact_two_ne_one (by have := hr.hV1_gt; omega) hr.hV2_pos hr.hV_cop hmul ha2
+    · exact coprime_factor_pow_fact_two_ne_one (by have := hr.hV1_gt; omega) hr.hV2_pos hr.cop_V1_V2 hmul hb2
+    · exact coprime_factor_pow_fact_two_ne_one (by have := hr.hV1_gt; omega) hr.hV2_pos hr.cop_V1_V2 hmul ha2
   have finish : ∀ (er : ℝ),
       ((rA + rJ) * (z : ℝ) - α) * log (c : ℝ) ≤
         max ((z : ℝ) * log (c : ℝ) / 3) 10 + oh + er * log (5 / 4 : ℝ) →
       (er = if orient then rA else rJ) → log (c : ℝ) ≤ B := by
     intro er hcomb her
     subst her
+    have her_nn : 0 ≤ (if orient then rA else rJ) := by split_ifs <;> assumption
+    have hcomb' : ((rA + rJ) * (z : ℝ) - α) * log (c : ℝ) ≤
+        max ((z : ℝ) * log (c : ℝ) / 3) 10 + oh + (if orient then rA else rJ) * (22315 / 100000) := by
+      nlinarith only [hcomb, prim_log_5_4, her_nn]
     by_cases hcase : (z : ℝ) * log (c : ℝ) / 3 ≤ 10
     · have h1 : log (c : ℝ) ≤ 30 / (z : ℝ) := by
         rw [le_div_iff₀ (by exact_mod_cast (show 0 < z by omega) : (0 : ℝ) < z)]; linarith
-      have h2 : log (c : ℝ) ≤ (10 + oh + (if orient then rA else rJ) * log (5 / 4 : ℝ)) /
+      have h2 : log (c : ℝ) ≤ (10 + oh + (if orient then rA else rJ) * (22315 / 100000)) /
           ((rA + rJ) * (z : ℝ) - α) := by
-        rw [le_div_iff₀ hsl2]; rw [max_eq_right hcase] at hcomb; linarith
+        rw [le_div_iff₀ hsl2]; rw [max_eq_right hcase] at hcomb'; linarith
       exact (le_min h1 h2).trans hB2
     · push Not at hcase
-      have h1 : log (c : ℝ) ≤ (oh + (if orient then rA else rJ) * log (5 / 4 : ℝ)) /
+      have h1 : log (c : ℝ) ≤ (oh + (if orient then rA else rJ) * (22315 / 100000)) /
           ((rA + rJ - 1 / 3) * (z : ℝ) - α) := by
-        rw [le_div_iff₀ hsl1]; rw [max_eq_left hcase.le] at hcomb; linarith
+        rw [le_div_iff₀ hsl1]; rw [max_eq_left hcase.le] at hcomb'; linarith
       exact h1.trans hB1
   cases orient
   · have hlA0 : primeSum (lossAtOpt q true rA (c ^ z)) = 0 :=
@@ -622,9 +656,11 @@ private lemma scaled_loss_sum_le_max {a b c n K z s U V1 V2 : ℕ}
   have hV_lt_c : V1 * V2 < c := by
     have ⟨_, _, _, _, hac, hbc⟩ := pyth_bounds hp
     rcases hr.uv_perm with ⟨_, h⟩ | ⟨_, h⟩ <;> rw [h] <;> assumption
+  have hV1_pos : (0 : ℝ) < (V1 : ℝ) := by exact_mod_cast (show 0 < V1 by have := hr.hV1_gt; omega)
+  have hV2_pos : (0 : ℝ) < (V2 : ℝ) := by exact_mod_cast hr.hV2_pos
   have hlog_sum : log (V1 : ℝ) + log (V2 : ℝ) ≤ log (c : ℝ) := by
-    rw [← Real.log_mul (by positivity) (by positivity)]
-    exact Real.log_le_log (by positivity) (by exact_mod_cast hV_lt_c.le)
+    rw [← Real.log_mul hV1_pos.ne' hV2_pos.ne']
+    exact Real.log_le_log (mul_pos hV1_pos hV2_pos) (by exact_mod_cast hV_lt_c.le)
   nlinarith only [h1, hV2_coeff, hα1, hα2, hα0, hlogV1, hlogV2, hlog_sum]
 
 private lemma lossC_V2_coeff {V2 s : ℕ} (hV2 : 0 < V2) :
@@ -633,7 +669,7 @@ private lemma lossC_V2_coeff {V2 s : ℕ} (hV2 : 0 < V2) :
   · subst h1; simpa only [pow_one] using primeSum_lossAtC_pow_one V2
   · subst h2; exact primeSum_lossAtC_pow_two V2
   · by_cases hs0 : s = 0
-    · subst hs0; simp [lossAtC, lossC]
+    · subst hs0; simp [primeSum, lossAtC, lossC]
     · simp [primeSum_lossAtC_pow_ge_three (show 3 ≤ s by omega)]
 
 private lemma le_optRate_of {q r : ℝ} {s : Bool} {m : ℕ}
@@ -641,6 +677,13 @@ private lemma le_optRate_of {q r : ℝ} {s : Bool} {m : ℕ}
     (h2 : 2 * r ≤ score q (hex.weightLog s) 1 (1 - 2 / (m : ℝ))) :
     r ≤ optRate q s m := by
   unfold optRate; have := le_min h1 h2; linarith
+
+private lemma le_optRate_of_le {q r : ℝ} {s : Bool} {m0 m : ℕ}
+    (hq : 1 < q) (hm0 : 4 ≤ m0) (hmn : m0 ≤ m)
+    (h1 : 2 * r ≤ 1 - 2 / (m0 : ℝ))
+    (h2 : 2 * r ≤ score q (hex.weightLog s) 1 (1 - 2 / (m0 : ℝ))) :
+    r ≤ optRate q s m :=
+  (le_optRate_of h1 h2).trans (optRate_mono hq hm0 hmn)
 
 private lemma uniform_h4_of {q : ℝ}
     (h1 : score q (hex.weightLog false) 1 1 - 1 / 3 ≤ 1 - 2 / (4 : ℝ))
@@ -672,7 +715,6 @@ private lemma rawLoss_lt4_le {q r_val B : ℝ} {s : Bool} {m : ℕ}
 
 /-! ## 4. Complete `n = 1` Analytic Theorems (using `globalHeight`) -/
 
-private lemma prim_log_5_4 : log (5 / 4 : ℝ) ≤ 22315 / 100000 := by beal_num
 private lemma prim_eps_18 : log (((5 : ℝ) ^ 18) / ((5 : ℝ) ^ 18 - 1)) ≤ 2 / 100000 := (Real.log_le_sub_one_of_pos (by positivity)).trans (by norm_num)
 private lemma prim_eps_16 : log (((5 : ℝ) ^ 16) / ((5 : ℝ) ^ 16 - 1)) ≤ 2 / 100000 := (Real.log_le_sub_one_of_pos (by positivity)).trans (by norm_num)
 private lemma prim_eps_10 : log (((5 : ℝ) ^ 10) / ((5 : ℝ) ^ 10 - 1)) ≤ 2 / 100000 := (Real.log_le_sub_one_of_pos (by positivity)).trans (by norm_num)
@@ -690,8 +732,10 @@ private lemma eps_mono_pow {a b : ℕ} (ha : 1 ≤ a) (hab : a ≤ b) :
     calc (5 : ℝ) = (5 : ℝ) ^ 1 := by norm_num
       _ ≤ (5 : ℝ) ^ a := pow_le_pow_right₀ (by norm_num) ha
   have hle : (5 : ℝ) ^ a ≤ (5 : ℝ) ^ b := pow_le_pow_right₀ (by norm_num) hab
-  apply Real.log_le_log (by positivity)
-  rw [div_le_div_iff₀ (by linarith) (by linarith)]
+  have h5b_pos : (0 : ℝ) < (5 : ℝ) ^ b - 1 := by linarith
+  have h5a_pos : (0 : ℝ) < (5 : ℝ) ^ a - 1 := by linarith
+  apply Real.log_le_log (div_pos (by positivity) h5b_pos)
+  rw [div_le_div_iff₀ h5b_pos h5a_pos]
   nlinarith only [hle]
 
 /-- Unconditional (modulo `openai/math`) elimination of primitive `z ≥ 19` for ALL `s ≥ 1`. -/
@@ -701,79 +745,52 @@ theorem primitive_z_ge_19_elim {U V c K z s : ℕ}
   have ⟨_, _, hc5, _, _, hVc⟩ := pyth_bounds hp
   have hq : (1 : ℝ) < 19 / 5 := by norm_num
   have hoh : overheadQ (19 / 5) ≤ 229472 / 100000 := by
-    simp only [overheadQ, delta, e, budget]; beal_num
+    simp only [overheadQ, budget]; beal_num
   have hlogc_ge : log (5 : ℝ) ≤ log (c : ℝ) :=
     Real.log_le_log (by norm_num) (by exact_mod_cast hc5)
   have hlog5 : (16094 : ℝ) / 10000 ≤ log (5 : ℝ) := by beal_num
-  have hlc_lt : log (c : ℝ) < log (5 : ℝ) := by
+  have hlc_le : log (c : ℝ) ≤ 160 / 100 := by
     by_cases hsz : s < z
     · by_cases hs_eq1 : s = 1
       · subst hs_eq1
-        have hrA : (31108 : ℝ) / 100000 ≤ optRate (19 / 5) true (z + 1) :=
-          le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-            (optRate_mono hq (by norm_num) (by omega))
-        have hrJ : (15032 : ℝ) / 100000 ≤ optRate (19 / 5) false z :=
-          le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-            (optRate_mono hq (by norm_num) (by omega))
-        have hlc := prim_hex_logc_bound hp (by omega) hKz (by omega) heq hq
-          (by simpa [hsz] using hrA) hrJ hoh
-          ((prim_lossC_bound hp.2.1 hVc 1).1 rfl)
+        have hrA : (31108 : ℝ) / 100000 ≤ optRate (19 / 5) true (19 + 1) :=
+          le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+        have hrJ : (15032 : ℝ) / 100000 ≤ optRate (19 / 5) false 19 :=
+          le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+        exact prim_hex_logc_bound hp (by norm_num) hz19 hKz (by omega) hsz heq hq
+          hrA hrJ hoh ((prim_lossC_bound (s := 1) hp.2.1 hVc).1 rfl) (by norm_num)
           ((prim_eps_log_bound hp hsz heq).trans' (by linarith [eps_mono_pow (by omega : 1 ≤ 18) (by omega : 18 ≤ z - 1), prim_eps_18]))
-          (by simp [hsz]) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) hsz
-        linarith
+          (by norm_num) (by norm_num)
+          (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
       · by_cases hs_eq2 : s = 2
         · subst hs_eq2
-          have hrA : (31072 : ℝ) / 100000 ≤ optRate (19 / 5) true (z + 1) :=
-            le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-              (optRate_mono hq (by norm_num) (by omega))
-          have hrJ : (14999 : ℝ) / 100000 ≤ optRate (19 / 5) false z :=
-            le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-              (optRate_mono hq (by norm_num) (by omega))
-          have hlc := prim_hex_logc_bound hp (by omega) hKz (by omega) heq hq
-            (by simpa [hsz] using hrA) hrJ hoh
-            ((prim_lossC_bound hp.2.1 hVc 2).2.1 rfl)
+          have hrA : (31072 : ℝ) / 100000 ≤ optRate (19 / 5) true (19 + 1) :=
+            le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+          have hrJ : (14999 : ℝ) / 100000 ≤ optRate (19 / 5) false 19 :=
+            le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+          exact prim_hex_logc_bound hp (by norm_num) hz19 hKz (by omega) hsz heq hq
+            hrA hrJ hoh ((prim_lossC_bound (s := 2) hp.2.1 hVc).2.1 rfl) (by norm_num)
             ((prim_eps_log_bound hp hsz heq).trans' (by linarith [eps_mono_pow (by omega : 1 ≤ 16) (by omega : 16 ≤ z - 2), prim_eps_16]))
-            (by simp [hsz]) (by norm_num)
-            (by have : (19 : ℝ) ≤ z := by exact_mod_cast hz19; linarith)
-            (by have : (19 : ℝ) ≤ z := by exact_mod_cast hz19; linarith)
-            (by rw [div_le_iff₀ (by have : (19 : ℝ) ≤ z := by exact_mod_cast hz19; linarith)]
-                have : (19 : ℝ) ≤ z := by exact_mod_cast hz19; nlinarith)
-            (by refine (min_le_left _ _).trans ?_
-                rw [div_le_iff₀ (by exact_mod_cast (show 0 < z by omega) : (0 : ℝ) < z)]
-                have : (19 : ℝ) ≤ z := by exact_mod_cast hz19; linarith)
-            hsz
-          linarith
+            (by norm_num) (by norm_num)
+            (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
         · have hs3 : 3 ≤ s := by omega
-          have hrA : (31072 : ℝ) / 100000 ≤ optRate (19 / 5) true (z + 1) :=
-            le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-              (optRate_mono hq (by norm_num) (by omega))
-          have hrJ : (14999 : ℝ) / 100000 ≤ optRate (19 / 5) false z :=
-            le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-              (optRate_mono hq (by norm_num) (by omega))
-          have hzR : (19 : ℝ) ≤ z := by exact_mod_cast hz19
-          have hlc := prim_hex_logc_bound hp (by omega) hKz hs1 heq hq
-            (by simpa [hsz] using hrA) hrJ hoh
-            ((prim_lossC_bound hp.2.1 hVc s).2.2 hs3)
+          have hrA : (31072 : ℝ) / 100000 ≤ optRate (19 / 5) true (19 + 1) :=
+            le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+          have hrJ : (14999 : ℝ) / 100000 ≤ optRate (19 / 5) false 19 :=
+            le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+          exact prim_hex_logc_bound hp (by norm_num) hz19 hKz hs1 hsz heq hq
+            hrA hrJ hoh ((prim_lossC_bound (s := s) hp.2.1 hVc).2.2 hs3) (by norm_num)
             ((prim_eps_log_bound hp hsz heq).trans' (by linarith [eps_mono_pow (by omega : 1 ≤ 1) (by omega : 1 ≤ z - s), prim_eps_1]))
-            (by simp [hsz]) (by norm_num) (by linarith) (by linarith)
-            (by rw [div_le_iff₀ (by linarith)]; nlinarith)
-            (by refine (min_le_left _ _).trans ?_; rw [div_le_iff₀ (by linarith)]; linarith)
-            hsz
-          linarith
+            (by norm_num) (by norm_num)
+            (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
     · push Not at hsz
-      have hrA : (31029 : ℝ) / 100000 ≤ optRate (19 / 5) true z :=
-        le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-          (optRate_mono hq (by norm_num) (by omega))
-      have hrJ : (14999 : ℝ) / 100000 ≤ optRate (19 / 5) false z :=
-        le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-          (optRate_mono hq (by norm_num) (by omega))
-      have hzR : (19 : ℝ) ≤ z := by exact_mod_cast hz19
-      have hl2 : log (2 : ℝ) ≤ 69316 / 100000 := by beal_num
-      have hlc := prim_hex_logc_bound_large_s hp (by omega) hKz hsz heq hq hrA hrJ hoh (by norm_num)
-        (by linarith) (by linarith)
-        (by rw [div_le_iff₀ (by linarith)]; nlinarith)
-        (by refine (min_le_left _ _).trans ?_; rw [div_le_iff₀ (by linarith)]; linarith)
-      linarith
+      have hrA : (31029 : ℝ) / 100000 ≤ optRate (19 / 5) true 19 :=
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+      have hrJ : (14999 : ℝ) / 100000 ≤ optRate (19 / 5) false 19 :=
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+      exact prim_hex_logc_bound_large_s hp (by norm_num) hz19 hKz hsz heq hq
+        hrA hrJ hoh (by norm_num)
+        (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
   linarith
 
 /-- Unconditional (modulo `openai/math`) elimination of primitive `z ≥ 18, s ≥ 2`. -/
@@ -787,39 +804,35 @@ theorem primitive_z_ge_18_s_ge_2_elim {U V c K z s : ℕ}
   have ⟨_, _, hc5, _, _, hVc⟩ := pyth_bounds hp
   have hq : (1 : ℝ) < 19 / 5 := by norm_num
   have hoh : overheadQ (19 / 5) ≤ 229472 / 100000 := by
-    simp only [overheadQ, delta, e, budget]; beal_num
+    simp only [overheadQ, budget]; beal_num
   have hlog5 : (16094 : ℝ) / 10000 ≤ log (5 : ℝ) := by beal_num
   have hlogc_ge : log (5 : ℝ) ≤ log (c : ℝ) :=
     Real.log_le_log (by norm_num) (by exact_mod_cast hc5)
-  have hrA19 : (31072 : ℝ) / 100000 ≤ optRate (19 / 5) true 19 := by
-    apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)
-  have hrJ18 : (14999 : ℝ) / 100000 ≤ optRate (19 / 5) false 18 := by
-    apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)
-  have hlc_lt : log (c : ℝ) < 16094 / 10000 := by
+  have hrA19 : (31072 : ℝ) / 100000 ≤ optRate (19 / 5) true (18 + 1) :=
+    le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+  have hrJ18 : (14999 : ℝ) / 100000 ≤ optRate (19 / 5) false 18 :=
+    le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+  have hlc_le : log (c : ℝ) ≤ 160 / 100 := by
     by_cases hsz : s < 18
     · by_cases hs_eq2 : s = 2
       · subst hs_eq2
-        exact prim_hex_logc_bound hp (by omega) hKz (by omega) heq hq
-          (by simpa using hrA19) hrJ18 hoh
-          ((prim_lossC_bound hp.2.1 hVc 2).2.1 rfl)
+        exact prim_hex_logc_bound hp (by norm_num) le_rfl hKz (by omega) hsz heq hq
+          hrA19 hrJ18 hoh ((prim_lossC_bound (s := 2) hp.2.1 hVc).2.1 rfl) (by norm_num)
           ((prim_eps_log_bound hp hsz heq).trans' (by linarith [prim_eps_16]))
-          (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-          (by norm_num) (by norm_num) hsz
+          (by norm_num) (by norm_num)
+          (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
       · have hs3 : 3 ≤ s := by omega
-        have h1 : log (c : ℝ) ≤ 160 / 100 :=
-          prim_hex_logc_bound hp (by omega) hKz (by omega) heq hq
-            (by simpa using hrA19) hrJ18 hoh
-            ((prim_lossC_bound hp.2.1 hVc s).2.2 hs3)
-            ((prim_eps_log_bound hp hsz heq).trans' (by linarith [eps_mono_pow (by omega : 1 ≤ 1) (by omega : 1 ≤ 18 - s), prim_eps_1]))
-            (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-            (by norm_num) (by norm_num) hsz
-        linarith
+        exact prim_hex_logc_bound hp (by norm_num) le_rfl hKz (by omega) hsz heq hq
+          hrA19 hrJ18 hoh ((prim_lossC_bound (s := s) hp.2.1 hVc).2.2 hs3) (by norm_num)
+          ((prim_eps_log_bound hp hsz heq).trans' (by linarith [eps_mono_pow (by omega : 1 ≤ 1) (by omega : 1 ≤ 18 - s), prim_eps_1]))
+          (by norm_num) (by norm_num)
+          (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
     · push Not at hsz
-      have hrA18 : (31029 : ℝ) / 100000 ≤ optRate (19 / 5) true 18 := by
-        apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)
-      have hl2 : log (2 : ℝ) ≤ 69316 / 100000 := by beal_num
-      exact prim_hex_logc_bound_large_s hp (by omega) hKz hsz heq hq hrA18 hrJ18 hoh (by norm_num)
-        (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      have hrA18 : (31029 : ℝ) / 100000 ≤ optRate (19 / 5) true 18 :=
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+      exact prim_hex_logc_bound_large_s hp (by norm_num) le_rfl hKz hsz heq hq
+        hrA18 hrJ18 hoh (by norm_num)
+        (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
   linarith
 
 /-- Explicit finite `c` upper bounds for all remaining `n = 1` hex boxes. -/
@@ -833,183 +846,144 @@ theorem primitive_hex_c_bounds {U V c K z s : ℕ}
     (s = 2 ∧ z = 7 → c ≤ 1520) ∧
     (s = 2 ∧ z = 8 → c ≤ 110) ∧
     (s = 2 ∧ 9 ≤ z → c ≤ 33) ∧
-    (3 ≤ s ∧ z = 6 → c ≤ 165) ∧
+    (3 ≤ s ∧ z = 6 → c ≤ 500) ∧
     (3 ≤ s ∧ 7 ≤ z → c ≤ 75) := by
   have ⟨_, _, _, _, _, hVc⟩ := pyth_bounds hp
-  have hprim_box : ∀ (q rA rJ oh eps B : ℝ) (z0 s0 : ℕ) (C : ℕ),
+  have hprim_box : ∀ (q rA rJ oh eps B : ℝ) (z0 s0 C : ℕ),
       (1 : ℝ) < q → 4 ≤ z0 → z0 ≤ z → s = s0 → s0 < z0 →
       rA ≤ optRate q true (z0 + 1) → rJ ≤ optRate q false z0 →
       overheadQ q ≤ oh →
       log ((5 ^ (z - s0) : ℝ) / ((5 ^ (z - s0) : ℝ) - 1)) ≤ eps →
-      0 ≤ rA →
+      0 ≤ eps → 0 ≤ rA →
       (let lc : ℝ := if s0 = 1 then 2 / 3 else if s0 = 2 then 1 / 3 else 0
        0 < (rA + rJ - 1 / 3) * (z0 : ℝ) - lc ∧
        0 < (rA + rJ) * (z0 : ℝ) - lc ∧
        (oh + rA * eps) / ((rA + rJ - 1 / 3) * (z0 : ℝ) - lc) ≤ B ∧
        min (30 / (z0 : ℝ)) ((10 + oh + rA * eps) / ((rA + rJ) * (z0 : ℝ) - lc)) ≤ B) →
       B < log ((C + 1 : ℕ) : ℝ) → c ≤ C := by
-    intro q rA rJ oh eps B z0 s0 C hq hz04 hz0le hs_eq hs0z hrA hrJ hoh heps hrA0 hb hBC
+    intro q rA rJ oh eps B z0 s0 C hq hz04 hz0le hs_eq hs0z hrA hrJ hoh heps heps_nn hrA0 hb hBC
     subst hs_eq
     set lc : ℝ := if s = 1 then 2 / 3 else if s = 2 then 1 / 3 else 0
     have hloss : primeSum (lossAtC (V ^ s)) ≤ lc * log (c : ℝ) := by
-      have := prim_lossC_bound hp.2.1 hVc (s := s)
+      have hpl := prim_lossC_bound (s := s) hp.2.1 hVc
       dsimp [lc]
       split_ifs with h1 h2
-      · exact this.1 h1
-      · exact this.2.1 h2
-      · exact this.2.2 (by omega)
+      · exact hpl.1 h1
+      · exact hpl.2.1 h2
+      · exact hpl.2.2 (by omega)
+    have hlc_nn : 0 ≤ lc := by dsimp [lc]; split_ifs <;> norm_num
     have hsz : s < z := lt_of_lt_of_le hs0z hz0le
     have hlogA : (z : ℝ) * log (c : ℝ) - eps ≤ log ((U ^ K : ℕ) : ℝ) :=
       (prim_eps_log_bound hp hsz heq).trans' (by linarith)
-    have hzR : (z0 : ℝ) ≤ (z : ℝ) := by exact_mod_cast hz0le
-    have hpos_r : 0 < rA + rJ := by
-      have : 0 < (rA + rJ) * (z0 : ℝ) - lc := hb.2.1
-      have : 0 ≤ lc := by dsimp [lc]; split_ifs <;> norm_num
-      nlinarith only [hb.2.1, this, hz04]
-    have hpos_r' : 0 < rA + rJ - 1 / 3 := by
-      have : 0 ≤ lc := by dsimp [lc]; split_ifs <;> norm_num
-      nlinarith only [hb.1, this, hz04]
-    have hsl1 : 0 < (rA + rJ - 1 / 3) * (z : ℝ) - lc := by nlinarith only [hb.1, hzR, hpos_r']
-    have hsl2 : 0 < (rA + rJ) * (z : ℝ) - lc := by nlinarith only [hb.2.1, hzR, hpos_r]
-    have hoh_nn : 0 ≤ oh := by
-      unfold overheadQ at hoh
-      linarith [log_pos (by norm_num : (1 : ℝ) < 2), log_pos (by norm_num : (1 : ℝ) < 3),
-        le_max_left (0 : ℝ) (log 3 + budget q)]
-    have heps_nn : 0 ≤ eps := by
-      have h5a : (5 : ℝ) ≤ (5 : ℝ) ^ (z - s) := by
-        calc (5 : ℝ) = (5 : ℝ) ^ 1 := by norm_num
-          _ ≤ (5 : ℝ) ^ (z - s) := pow_le_pow_right₀ (by norm_num) (by omega)
-      have hge1 : (1 : ℝ) ≤ (5 ^ (z - s) : ℝ) / ((5 ^ (z - s) : ℝ) - 1) := by
-        rw [one_le_div (by linarith)]; linarith
-      exact (Real.log_nonneg hge1).trans heps
-    have hlc := prim_hex_logc_bound hp (by omega) hKz hs1 heq hq
-      (by simpa [hsz] using hrA.trans (optRate_mono hq (by omega) (by omega)))
-      (hrJ.trans (optRate_mono hq hz04 hz0le)) hoh hloss hlogA (by simp [hsz]) hrA0 hsl1 hsl2
-      (le_trans (by
-        rw [add_zero]
-        exact div_le_div_of_nonneg_left (by nlinarith only [hoh_nn, hrA0, heps_nn]) hb.1 (by nlinarith only [hzR, hpos_r']))
-        hb.2.2.1)
-      (le_trans (min_le_min
-        (div_le_div_of_nonneg_left (by norm_num) (by exact_mod_cast (show 0 < z0 by omega)) hzR)
-        (div_le_div_of_nonneg_left (by nlinarith only [hoh_nn, hrA0, heps_nn]) hb.2.1 (by nlinarith only [hzR, hpos_r])))
-        hb.2.2.2)
-      hsz
+    have hlc := prim_hex_logc_bound hp hz04 hz0le hKz hs1 hsz heq hq hrA hrJ hoh hloss hlc_nn
+      hlogA heps_nn hrA0 hb.1 hb.2.1 hb.2.2.1 hb.2.2.2
     exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc hBC)
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rintro ⟨rfl, rfl⟩
-    exact hprim_box (71/20) (302801/1000000) (132241/1000000) (2249661/1000000) (14/1000000) (1531/100) 8 1 4450000
+    exact hprim_box (71/20) (302801/1000000) (132241/1000000) (2249661/1000000) (14/1000000) (15308/1000) 8 1 4450000
       (by norm_num) (by norm_num) le_rfl rfl (by norm_num)
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by simp only [overheadQ, delta, e, budget]; beal_num)
-      prim_eps_7 (by norm_num) (by norm_num) (by beal_num)
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (by simp only [overheadQ, budget]; beal_num)
+      prim_eps_7 (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨rfl, rfl⟩
     exact hprim_box (69/20) (308410/1000000) (133647/1000000) (2232612/1000000) (4/1000000) (716/100) 9 1 1290
       (by norm_num) (by norm_num) le_rfl rfl (by norm_num)
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by simp only [overheadQ, delta, e, budget]; beal_num)
-      prim_eps_8 (by norm_num) (by norm_num) (by beal_num)
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (by simp only [overheadQ, budget]; beal_num)
+      prim_eps_8 (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨rfl, rfl⟩
     exact hprim_box (67/20) (31327/100000) (13381/100000) (22163/10000) (2/100000) (472/100) 10 1 115
       (by norm_num) (by norm_num) le_rfl rfl (by norm_num)
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by simp only [overheadQ, delta, e, budget]; beal_num)
-      prim_eps_9 (by norm_num) (by norm_num) (by beal_num)
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (by simp only [overheadQ, budget]; beal_num)
+      prim_eps_9 (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨rfl, hz11⟩
     exact hprim_box (33/10) (31647/100000) (13449/100000) (220845/100000) (2/100000) (355/100) 11 1 35
       (by norm_num) (by norm_num) hz11 rfl (by norm_num)
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by simp only [overheadQ, delta, e, budget]; beal_num)
-      ((eps_mono_pow (by norm_num : 1 ≤ 10) (by omega)).trans prim_eps_10) (by norm_num) (by norm_num) (by beal_num)
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (by simp only [overheadQ, budget]; beal_num)
+      ((eps_mono_pow (by norm_num : 1 ≤ 10) (by omega)).trans prim_eps_10) (by norm_num) (by norm_num)
+      (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨rfl, rfl⟩
     exact hprim_box (71/20) (297990/1000000) (126862/1000000) (2249661/1000000) (322/1000000) (7325/1000) 7 2 1520
       (by norm_num) (by norm_num) le_rfl rfl (by norm_num)
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by simp only [overheadQ, delta, e, budget]; beal_num)
-      prim_eps_5 (by norm_num) (by norm_num) (by beal_num)
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (by simp only [overheadQ, budget]; beal_num)
+      prim_eps_5 (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨rfl, rfl⟩
     exact hprim_box (69/20) (30489/100000) (12988/100000) (223263/100000) (8/100000) (468/100) 8 2 110
       (by norm_num) (by norm_num) le_rfl rfl (by norm_num)
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by simp only [overheadQ, delta, e, budget]; beal_num)
-      prim_eps_6 (by norm_num) (by norm_num) (by beal_num)
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (by simp only [overheadQ, budget]; beal_num)
+      prim_eps_6 (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨rfl, hz9⟩
     exact hprim_box (67/20) (31061/100000) (13107/100000) (22163/10000) (14/1000000) (348/100) 9 2 33
       (by norm_num) (by norm_num) hz9 rfl (by norm_num)
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by simp only [overheadQ, delta, e, budget]; beal_num)
-      ((eps_mono_pow (by norm_num : 1 ≤ 7) (by omega)).trans prim_eps_7) (by norm_num) (by norm_num) (by beal_num)
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (by simp only [overheadQ, budget]; beal_num)
+      ((eps_mono_pow (by norm_num : 1 ≤ 7) (by omega)).trans prim_eps_7) (by norm_num) (by norm_num)
+      (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨hs3, rfl⟩
     by_cases hsz : s < 6
     · have hq : (1 : ℝ) < 18 / 5 := by norm_num
       have hoh : overheadQ (18 / 5) ≤ 225843 / 100000 := by
-        simp only [overheadQ, delta, e, budget]; beal_num
-      have hrA : (29000 : ℝ) / 100000 ≤ optRate (18 / 5) true 7 := by
-        apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)
-      have hrJ : (11969 : ℝ) / 100000 ≤ optRate (18 / 5) false 6 := by
-        apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)
-      have hlc := prim_hex_logc_bound hp (by omega) hKz hs1 heq hq
-        (by simpa [hsz] using hrA) hrJ hoh
-        ((prim_lossC_bound hp.2.1 hVc s).2.2 hs3)
+        simp only [overheadQ, budget]; beal_num
+      have hrA : (29000 : ℝ) / 100000 ≤ optRate (18 / 5) true (6 + 1) :=
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+      have hrJ : (11969 : ℝ) / 100000 ≤ optRate (18 / 5) false 6 :=
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+      have hlc := prim_hex_logc_bound hp (by norm_num) le_rfl hKz hs1 hsz heq hq
+        hrA hrJ hoh ((prim_lossC_bound (s := s) hp.2.1 hVc).2.2 hs3) (by norm_num)
         ((prim_eps_log_bound hp hsz heq).trans' (by linarith [eps_mono_pow (by norm_num : 1 ≤ 1) (by omega : 1 ≤ 6 - s), prim_eps_1]))
-        (by simp [hsz]) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) hsz
-      exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (510 : ℝ) / 100 < log ((166 : ℕ) : ℝ)))
+        (by norm_num) (by norm_num)
+        (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
+      exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (510 : ℝ) / 100 < log ((501 : ℕ) : ℝ)))
     · push Not at hsz
-      have hq : (1 : ℝ) < 71 / 20 := by norm_num
-      have hoh : overheadQ (71 / 20) ≤ 224967 / 100000 := by
-        simp only [overheadQ, delta, e, budget]; beal_num
-      have hrA : (29090 : ℝ) / 100000 ≤ optRate (71 / 20) true 6 := by
-        apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)
-      have hrJ : (12685 : ℝ) / 100000 ≤ optRate (71 / 20) false 6 := by
-        apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)
-      have hl2 : log (2 : ℝ) ≤ 69316 / 100000 := by beal_num
-      have hlc := prim_hex_logc_bound_large_s hp (by norm_num) hKz hsz heq hq hrA hrJ hoh (by norm_num)
-        (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-      exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (510 : ℝ) / 100 < log ((166 : ℕ) : ℝ)))
+      have hq : (1 : ℝ) < 19 / 5 := by norm_num
+      have hoh : overheadQ (19 / 5) ≤ 229472 / 100000 := by
+        simp only [overheadQ, budget]; beal_num
+      have hrA : (27605 : ℝ) / 100000 ≤ optRate (19 / 5) true 6 :=
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+      have hrJ : (12398 : ℝ) / 100000 ≤ optRate (19 / 5) false 6 :=
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+      have hlc := prim_hex_logc_bound_large_s hp (by norm_num) le_rfl hKz hsz heq hq
+        hrA hrJ hoh (by norm_num)
+        (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
+      exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (6215 : ℝ) / 1000 < log ((501 : ℕ) : ℝ)))
   · rintro ⟨hs3, hz7⟩
     by_cases hsz : s < z
     · have hq : (1 : ℝ) < 69 / 20 := by norm_num
       have hoh : overheadQ (69 / 20) ≤ 223263 / 100000 := by
-        simp only [overheadQ, delta, e, budget]; beal_num
-      have hrA : (29995 : ℝ) / 100000 ≤ optRate (69 / 20) true (z + 1) :=
-        le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-          (optRate_mono hq (by norm_num) (by omega))
-      have hrJ : (12436 : ℝ) / 100000 ≤ optRate (69 / 20) false z :=
-        le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-          (optRate_mono hq (by norm_num) (by omega))
-      have hzR : (7 : ℝ) ≤ (z : ℝ) := by exact_mod_cast hz7
-      have hlc := prim_hex_logc_bound hp (by omega) hKz hs1 heq hq
-        (by simpa [hsz] using hrA) hrJ hoh
-        ((prim_lossC_bound hp.2.1 hVc s).2.2 hs3)
+        simp only [overheadQ, budget]; beal_num
+      have hrA : (29995 : ℝ) / 100000 ≤ optRate (69 / 20) true (7 + 1) :=
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+      have hrJ : (12436 : ℝ) / 100000 ≤ optRate (69 / 20) false 7 :=
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+      have hlc := prim_hex_logc_bound hp (by norm_num) hz7 hKz hs1 hsz heq hq
+        hrA hrJ hoh ((prim_lossC_bound (s := s) hp.2.1 hVc).2.2 hs3) (by norm_num)
         ((prim_eps_log_bound hp hsz heq).trans' (by linarith [eps_mono_pow (by norm_num : 1 ≤ 1) (by omega : 1 ≤ z - s), prim_eps_1]))
-        (by simp [hsz]) (by linarith) (by linarith)
-        (by rw [div_le_iff₀ (by linarith)]; nlinarith)
-        (by refine (min_le_left _ _).trans ?_; rw [div_le_iff₀ (by linarith)]; linarith)
-        hsz
+        (by norm_num) (by norm_num)
+        (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
       exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (430 : ℝ) / 100 < log ((76 : ℕ) : ℝ)))
     · push Not at hsz
-      have hq : (1 : ℝ) < 71 / 20 := by norm_num
-      have hoh : overheadQ (71 / 20) ≤ 224967 / 100000 := by
-        simp only [overheadQ, delta, e, budget]; beal_num
-      have hrA : (29090 : ℝ) / 100000 ≤ optRate (71 / 20) true z :=
-        le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-          (optRate_mono hq (by norm_num) (by omega))
-      have hrJ : (12685 : ℝ) / 100000 ≤ optRate (71 / 20) false z :=
-        le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-          (optRate_mono hq (by norm_num) (by omega))
-      have hzR : (7 : ℝ) ≤ (z : ℝ) := by exact_mod_cast hz7
-      have hl2 : log (2 : ℝ) ≤ 69316 / 100000 := by beal_num
-      have hlc := prim_hex_logc_bound_large_s hp (by omega) hKz hsz heq hq hrA hrJ hoh (by norm_num)
-        (by linarith) (by linarith)
-        (by rw [div_le_iff₀ (by linarith)]; nlinarith)
-        (by refine (min_le_left _ _).trans ?_; rw [div_le_iff₀ (by linarith)]; linarith)
-      exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (430 : ℝ) / 100 < log ((76 : ℕ) : ℝ)))
+      have hq : (1 : ℝ) < 18 / 5 := by norm_num
+      have hoh : overheadQ (18 / 5) ≤ 225843 / 100000 := by
+        simp only [overheadQ, budget]; beal_num
+      have hrA : (29000 : ℝ) / 100000 ≤ optRate (18 / 5) true 7 :=
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+      have hrJ : (12798 : ℝ) / 100000 ≤ optRate (18 / 5) false 7 :=
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
+      have hlc := prim_hex_logc_bound_large_s hp (by norm_num) hz7 hKz hsz heq hq
+        hrA hrJ hoh (by norm_num)
+        (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
+      exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (426 : ℝ) / 100 < log ((76 : ℕ) : ℝ)))
 
 /-! ## 5. Complete `n ≥ 2` Asymptotic Eliminations (`z ≥ 18`, `z = 7, s = 1`) -/
 
@@ -1051,29 +1025,26 @@ private lemma scaled_uniform_bound {a b c n K z s U V1 V2 : ℕ}
   have hl_tot : primeSum (lossAtOpt q false rJ (U ^ K * n ^ (K - z))) +
       primeSum (lossAtC (V2 ^ s)) ≤ (2 / 3) * log (c : ℝ) :=
     scaled_loss_sum_le_max hp hr hl1 le_rfl (by split_ifs <;> norm_num) (by norm_num) (lossC_V2_coeff hr.hV2_pos)
-  have hpos_r : 0 < rA + rJ := by nlinarith only [hsl2, hz04]
-  have hpos_r' : 0 < rA + rJ - 1 / 3 := by nlinarith only [hsl1, hz04]
+  have hz0R : (4 : ℝ) ≤ (z0 : ℝ) := by exact_mod_cast hz04
+  have hoh_nn : 0 ≤ oh := by
+    unfold overheadQ at hoh
+    linarith [log_pos (by norm_num : (1 : ℝ) < 2), log_pos (by norm_num : (1 : ℝ) < 3),
+      le_max_left (0 : ℝ) (log 3 + budget q)]
+  have hpos_r : 0 < rA + rJ := by nlinarith only [hsl2, hz0R]
+  have hpos_r' : 0 < rA + rJ - 1 / 3 := by nlinarith only [hsl1, hz0R]
   have hsl1' : 0 < (rA + rJ - 1 / 3) * (z : ℝ) - 2 / 3 := by nlinarith only [hsl1, hzR, hpos_r']
   have hsl2' : 0 < (rA + rJ) * (z : ℝ) - 2 / 3 := by nlinarith only [hsl2, hzR, hpos_r]
   exact scaled_hex_core hp hn hr false hq (by omega) hoh hrA_nn hrJ_nn
     (fun _ => hrA.trans (optRate_mono hq hz04 hz0)) (by simp)
     (fun _ => hl_tot) (by simp) hsl1' hsl2'
     (by simp only [Bool.false_eq_true, ↓reduceIte]
-        have hnum : oh + rJ * log (5 / 4 : ℝ) ≤ oh + rJ * (22315 / 100000) := by
-          nlinarith only [prim_log_5_4, hrJ_nn]
-        exact (div_le_div_of_nonneg_right hnum hsl1'.le).trans
-          ((div_le_div_of_nonneg_left (by nlinarith only [hB1, hsl1]) hsl1 (by nlinarith only [hzR, hpos_r'])).trans hB1))
+        exact (div_le_div_of_nonneg_left (by nlinarith only [hoh_nn, hrJ_nn]) hsl1
+          (by nlinarith only [hzR, hpos_r'])).trans hB1)
     (by simp only [Bool.false_eq_true, ↓reduceIte]
         refine le_trans (min_le_min
-          (div_le_div_of_nonneg_left (by norm_num) (by exact_mod_cast (show 0 < z0 by omega)) hzR)
-          (div_le_div_of_nonneg_right (by nlinarith only [prim_log_5_4, hrJ_nn] : 10 + oh + rJ * log (5 / 4 : ℝ) ≤ 10 + oh + rJ * (22315 / 100000)) hsl2'.le |>.trans
-            (div_le_div_of_nonneg_left (by
-              have : 0 ≤ 10 + oh + rJ * (22315 / 100000) := by
-                have : 0 ≤ oh := by
-                  unfold overheadQ at hoh
-                  linarith [log_pos (by norm_num : (1 : ℝ) < 2), log_pos (by norm_num : (1 : ℝ) < 3), le_max_left (0 : ℝ) (log 3 + budget q)]
-                nlinarith only [this, hrJ_nn]
-              exact this) hsl2 (by nlinarith only [hzR, hpos_r])))) hB2)
+          (div_le_div_of_nonneg_left (by norm_num) (by linarith) hzR)
+          (div_le_div_of_nonneg_left (by nlinarith only [hoh_nn, hrJ_nn]) hsl2
+            (by nlinarith only [hzR, hpos_r]))) hB2)
 
 /-- Unconditional (modulo `openai/math`) elimination of ALL scaled `z ≥ 18` at `q = 16/5`. -/
 theorem scaled_z_ge_18_elim {a b c n K z s U V1 V2 : ℕ}
@@ -1085,10 +1056,10 @@ theorem scaled_z_ge_18_elim {a b c n K z s U V1 V2 : ℕ}
     (by simp only [score, weightLog]; beal_num)
     (by simp only [score, weightLog]; beal_num)
     (uniform_h4_of (by simp only [score, weightLog]; push_cast; beal_num) (by simp only [score, weightLog]; push_cast; beal_num))
-    (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-    (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-    (by simp only [overheadQ, delta, e, budget]; beal_num)
-    (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+    (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+    (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+    (by simp only [overheadQ, budget]; beal_num)
+    (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
   have ⟨_, _, hc5, _, _, _⟩ := pyth_bounds hp
   have hge : log (5 : ℝ) ≤ log (c : ℝ) := Real.log_le_log (by norm_num) (by exact_mod_cast hc5)
   have hlt : (160 : ℝ) / 100 < log (5 : ℝ) := by beal_num
@@ -1111,10 +1082,14 @@ theorem scaled_z7_s1_elim {a b c n K U V1 V2 : ℕ}
   have hps := scaled_primSum hp hn hr
   have hfT : Full 7 (c ^ 7) := Full.pow hp.2.2.1 7
   have hvalid : ValidQ Fiber.six (17 / 5) 7 (4576 / 10000) := by
-    constructor <;> simp [unitGainQ, minM, s, score, weightLog, same, cap] <;> beal_num
+    refine ⟨by norm_num, by simp [Fiber.minM]; norm_num, by simp [Fiber.cap]; norm_num, ?_⟩
+      simp [unitGainQ, Fiber.s, score, Shape.weightLog, Fiber.same]; beal_num
   have hexp : expenseQ Fiber.six (17 / 5) 1 ≤ 2918 / 1000 := by
     simp [expenseQ, s, delta, e, d, k, Shape.n, budget, totalLoss]; beal_num
   have hU_pos : 0 < U := by rcases hr.uv_perm with ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> [exact hp.1; exact hp.2.1]
+  have hc_posR : (0 : ℝ) < (c : ℝ) := by exact_mod_cast hp.2.2.1
+  have hn_posR : (0 : ℝ) < (n : ℝ) := by exact_mod_cast (show 0 < n by omega)
+  have hV2_posR : (0 : ℝ) < (V2 : ℝ) := by exact_mod_cast hr.hV2_pos
   have hlogc_ge : log (65 : ℝ) ≤ log (c : ℝ) := Real.log_le_log (by norm_num) (by exact_mod_cast hc_ge65)
   have hlogc_gt : (4174 : ℝ) / 1000 ≤ log (c : ℝ) := hlogc_ge.trans' (by beal_num)
   have hA_big : (9 : ℝ) ≤ (7 / 3) * log (c : ℝ) + log (26 / 25 : ℝ) := by
@@ -1143,8 +1118,10 @@ theorem scaled_z7_s1_elim {a b c n K U V1 V2 : ℕ}
             rw [← Real.rpow_natCast (c : ℝ) 2, ← Real.rpow_add (by positivity)]; norm_num
       simp only [pow_one] at h2
       linarith
-    have hlog := Real.log_le_log (by positivity) hsum
-    rw [Real.log_mul (by norm_num) (by positivity), Real.log_rpow (by positivity)] at hlog
+    have hUn_posR : (0 : ℝ) < ((U ^ K * n ^ (K - 7) : ℕ) : ℝ) ^ ((1 : ℝ) / 3) :=
+      Real.rpow_pos_of_pos (by exact_mod_cast mul_pos (pow_pos hU_pos K) (pow_pos (by omega : 0 < n) _)) _
+    have hlog := Real.log_le_log (add_pos hUn_posR (Real.rpow_pos_of_pos hV2_posR _)) hsum
+    rw [Real.log_mul (by norm_num) (Real.rpow_pos_of_pos hc_posR _).ne', Real.log_rpow hc_posR] at hlog
     linarith
   have hfib := fiberQ_on_PrimSum gH hps hfT hvalid hA_big htop
   -- Tax bounds: tax(U^K * n^(K-7)) ≤ (5/6) * log n, tax(V2) ≤ (5/6) * log V2
@@ -1168,8 +1145,8 @@ theorem scaled_z7_s1_elim {a b c n K U V1 V2 : ℕ}
       · have hge : 6 ≤ (U ^ K * n ^ (K - 7)).factorization p.val := by
           rw [Nat.factorization_mul (by positivity) (by positivity), Finsupp.add_apply,
             Nat.factorization_pow, Finsupp.smul_apply, smul_eq_mul]
-          have := p.property.factorization_pos_of_dvd hU_pos.ne' hpU
-          have := hr.hz_lt_K; nlinarith only [this, ‹1 ≤ U.factorization p.val›]
+          have hfU := p.property.factorization_pos_of_dvd hU_pos.ne' hpU
+          have := hr.hz_lt_K; nlinarith only [this, hfU]
         rw [if_neg (by omega), max_eq_left (by have : (6 : ℝ) ≤ _ := by exact_mod_cast hge; linarith)]
         positivity
       · have hnd : ¬ p.val ∣ U ^ K * n ^ (K - 7) := fun hd =>
@@ -1251,12 +1228,7 @@ theorem scaled_z_7_to_17_bounds {a b c n K z s U V1 V2 : ℕ}
         (scaled_lossAtOpt_le hp hn hr hq (by omega) (h1 ho).1 hα0 (h1 ho).2.2)
         le_rfl ha2 hα0 (lossC_V2_coeff hr.hV2_pos))
       hsl1 hsl2
-      (le_trans (div_le_div_of_nonneg_right (by
-        have he : 0 ≤ (if orient then rA else rJ) := by split_ifs <;> assumption
-        nlinarith only [prim_log_5_4, he]) hsl1.le) hB1)
-      (le_trans (min_le_min le_rfl (div_le_div_of_nonneg_right (by
-        have he : 0 ≤ (if orient then rA else rJ) := by split_ifs <;> assumption
-        nlinarith only [prim_log_5_4, he]) hsl2.le)) hB2)
+      hB1 hB2
     exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc hBC)
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro hz12
@@ -1266,10 +1238,10 @@ theorem scaled_z_7_to_17_bounds {a b c n K z s U V1 V2 : ℕ}
       (by simp only [score, weightLog]; beal_num)
       (by simp only [score, weightLog]; beal_num)
       (uniform_h4_of (by simp only [score, weightLog]; push_cast; beal_num) (by simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by simp only [overheadQ, delta, e, budget]; beal_num)
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (by simp only [overheadQ, budget]; beal_num)
+      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
     exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (290 : ℝ) / 100 < log ((19 : ℕ) : ℝ)))
   · intro hz11; subst hz11
     have hlc := scaled_uniform_bound hp hn hr (q := 33/10) (rA := 31443/100000) (rJ := 13604/100000)
@@ -1278,10 +1250,10 @@ theorem scaled_z_7_to_17_bounds {a b c n K z s U V1 V2 : ℕ}
       (by simp only [score, weightLog]; beal_num)
       (by simp only [score, weightLog]; beal_num)
       (uniform_h4_of (by simp only [score, weightLog]; push_cast; beal_num) (by simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by simp only [overheadQ, delta, e, budget]; beal_num)
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (by simp only [overheadQ, budget]; beal_num)
+      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
     exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (362 : ℝ) / 100 < log ((38 : ℕ) : ℝ)))
   · intro hz10; subst hz10
     have hlc := scaled_uniform_bound hp hn hr (q := 17/5) (rA := 30950/100000) (rJ := 13709/100000)
@@ -1290,10 +1262,10 @@ theorem scaled_z_7_to_17_bounds {a b c n K z s U V1 V2 : ℕ}
       (by simp only [score, weightLog]; beal_num)
       (by simp only [score, weightLog]; beal_num)
       (uniform_h4_of (by simp only [score, weightLog]; push_cast; beal_num) (by simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by simp only [overheadQ, delta, e, budget]; beal_num)
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (by simp only [overheadQ, budget]; beal_num)
+      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
     exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (485 : ℝ) / 100 < log ((128 : ℕ) : ℝ)))
   · intro hz9; subst hz9
     have hlc := scaled_uniform_bound hp hn hr (q := 17/5) (rA := 30594/100000) (rJ := 13510/100000)
@@ -1302,311 +1274,298 @@ theorem scaled_z_7_to_17_bounds {a b c n K z s U V1 V2 : ℕ}
       (by simp only [score, weightLog]; beal_num)
       (by simp only [score, weightLog]; beal_num)
       (uniform_h4_of (by simp only [score, weightLog]; push_cast; beal_num) (by simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
-      (by simp only [overheadQ, delta, e, budget]; beal_num)
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
+      (by simp only [overheadQ, budget]; beal_num)
+      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
     exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (7450 : ℝ) / 1000 < log ((1720 : ℕ) : ℝ)))
   · rintro ⟨rfl, rfl, rfl⟩
     exact hcase_hex true (18/5) (30175/100000) (13329/100000) (225843/100000) (2/3) (1583/100) 7500000
-      (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+      (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
       (by norm_num) (by norm_num) (by norm_num) (by simp)
-      (fun _ => ⟨by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
-        by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
+      (fun _ => ⟨le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
         fun k hk => by
-          have : Nat.gcd 1 7 = 1 := by decide
-          rw [this]; norm_num
+          simp only [Nat.reduceSub, show Nat.gcd 1 7 = 1 by decide]; norm_num
           by_cases h9 : 9 ≤ k
           · have hrk : (30175 : ℝ) / 100000 ≤ optRate (18/5) true k :=
-              le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h9)
+              le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h9)
             unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]
             positivity
           · interval_cases k <;> first
-            | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
+            | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
             | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
+      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨rfl, rfl, hK10⟩
-    exact hcase_hex true (18/5) (30513/100000) (13329/100000) (225843/100000) (2/3) (1337/100) 640000
-      (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+    exact hcase_hex true (18/5) (30513/100000) (13329/100000) (225843/100000) (2/3) (13369/1000) 640000
+      (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
       (by norm_num) (by norm_num) (by norm_num) (by simp)
-      (fun _ => ⟨(by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num) : (30513 : ℝ)/100000 ≤ optRate (18/5) true 10).trans (optRate_mono (by norm_num) (by norm_num) hK10),
-        by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
+      (fun _ => ⟨(le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num) : (30513 : ℝ)/100000 ≤ optRate (18/5) true 10).trans (optRate_mono (by norm_num) (by norm_num) hK10),
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
         fun k hk => by
-          have : Nat.gcd 1 7 = 1 := by decide
-          rw [this]; norm_num
+          simp only [Nat.reduceSub, show Nat.gcd 1 7 = 1 by decide]; norm_num
           set m := (K - 8) * k
           have hm_ge : 2 * k ≤ m := Nat.mul_le_mul_right k (by omega)
+          have hm2 : 2 ≤ m := by nlinarith only [hk, hm_ge]
           have hkr : (k : ℝ) * 7 ≥ 7 * (k : ℝ) := by linarith
           by_cases h10 : 10 ≤ m
           · have hrk : (30513 : ℝ) / 100000 ≤ optRate (18/5) true m :=
-              le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h10)
+              le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h10)
             unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]
             positivity
           · have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
             have hraw_le : ∀ x : ℝ, x ≤ 1 → x ≤ (2/3) * (7 * (k : ℝ)) := fun x hx => by nlinarith
             apply hraw_le
             interval_cases m <;> first
-              | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
+              | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
               | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
+      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨rfl, rfl, rfl⟩
     exact hcase_hex false (17/5) (30094/100000) (13240/100000) (222436/100000) (63241/100000) (1345/100) 700000
-      (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+      (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
       (by norm_num) (by norm_num) (by norm_num)
-      (fun _ => ⟨by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
-        by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
+      (fun _ => ⟨le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
         fun k hk => by
-          have : Nat.gcd 4 4 = 4 := by decide
-          rw [this]; norm_num
+          simp only [Nat.reduceSub, show Nat.gcd 4 4 = 4 by decide]; norm_num
           by_cases h9 : 9 ≤ k
           · have hrk : (13240 : ℝ) / 100000 ≤ optRate (17/5) false k :=
-              le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h9)
+              le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h9)
             unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]
             positivity
           · interval_cases k <;> first
-            | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
+            | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
             | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-      (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
+      (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨rfl, rfl, hK10⟩
     exact hcase_hex false 3 (30889/100000) (12195/100000) (216715/100000) (36586/100000) (531/100) 205
-      (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+      (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
       (by norm_num) (by norm_num) (by norm_num)
-      (fun _ => ⟨by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
-        (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num) : (12195 : ℝ)/100000 ≤ optRate 3 false 10).trans (optRate_mono (by norm_num) (by norm_num) hK10),
+      (fun _ => ⟨le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
+        (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num) : (12195 : ℝ)/100000 ≤ optRate 3 false 10).trans (optRate_mono (by norm_num) (by norm_num) hK10),
         fun k hk => by
-          have : Nat.gcd 4 4 = 4 := by decide
-          rw [this]; norm_num
+          simp only [Nat.reduceSub, show Nat.gcd 4 4 = 4 by decide]; norm_num
           set m := (K - 8) * k
           have hm2 : 2 ≤ m := by nlinarith only [hk, hK10]
           by_cases h10 : 10 ≤ m
           · have hrk : (12195 : ℝ) / 100000 ≤ optRate 3 false m :=
-              le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h10)
+              le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h10)
             unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]
             positivity
           · have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
             have hraw_le : ∀ x : ℝ, x ≤ 36586/100000 → x ≤ 36586/100000 * (k : ℝ) := fun x hx => by nlinarith
             apply hraw_le
             interval_cases m <;> first
-              | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
+              | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
               | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-      (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
+      (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨rfl, hs1', hs4'⟩
     have hs_cases : s = 2 ∨ s = 3 ∨ s = 5 ∨ s = 6 ∨ s = 7 := by omega
     rcases hs_cases with rfl | rfl | rfl | rfl | rfl
     · exact hcase_hex true (17/5) (30594/100000) (12859/100000) (222436/100000) (1/3) (485/100) 245
-        (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+        (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
         (by norm_num) (by norm_num) (by norm_num) (by simp)
-        (fun _ => ⟨(by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num) : (30594:ℝ)/100000 ≤ optRate (17/5) true 9).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
-          by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
+        (fun _ => ⟨(le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num) : (30594:ℝ)/100000 ≤ optRate (17/5) true 9).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
+          le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
           fun k hk => by
-            have : Nat.gcd 2 6 = 2 := by decide
-            rw [this]; norm_num
+            simp only [Nat.reduceSub, show Nat.gcd 2 6 = 2 by decide]; norm_num
             set m := (K - 8) * k
             have hm1 : 1 ≤ m := by nlinarith only [hk, hK_gt]
             by_cases h9 : 9 ≤ m
             · have hrk : (30594 : ℝ) / 100000 ≤ optRate (17/5) true m :=
-                le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h9)
+                le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h9)
               unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
             · have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
               have hraw_le : ∀ x : ℝ, x ≤ 1 → x ≤ (1/3) * (3 * (k : ℝ)) := fun x hx => by nlinarith
-            apply hraw_le
-            interval_cases m <;> first
-              | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
-              | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-        (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
-    · exact hcase_hex false (17/5) (30094/100000) (13240/100000) (222436/100000) (63241/100000) (500/100) 245
-        (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+              apply hraw_le
+              interval_cases m <;> first
+                | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
+                | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
+        (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
+    · exact hcase_hex false (17/5) (30094/100000) (13240/100000) (222436/100000) (8000/100000) (500/100) 245
+        (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
         (by norm_num) (by norm_num) (by norm_num)
-        (fun _ => ⟨by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num) : (13240:ℝ)/100000 ≤ optRate (17/5) false 9).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
+        (fun _ => ⟨le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
+          le_optRate_of_le (by norm_num) (by norm_num) hK_gt (m0 := 9) (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
           fun k hk => by
-            have : Nat.gcd 3 5 = 1 := by decide
-            rw [this]; norm_num
+            simp only [Nat.reduceSub, show Nat.gcd 3 5 = 1 by decide]; norm_num
             set m := (K - 8) * 3 * k
-            have hm1 : 1 ≤ m := by nlinarith only [hk, hK_gt]
+            have hm3 : 3 ≤ m := by nlinarith only [hk, hK_gt]
             by_cases h9 : 9 ≤ m
             · have hrk : (13240 : ℝ) / 100000 ≤ optRate (17/5) false m :=
-                le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h9)
+                le_optRate_of_le (by norm_num) (by norm_num) h9 (m0 := 9) (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
               unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
             · have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
-              have hraw_le : ∀ x : ℝ, x ≤ 63241/100000 → x ≤ 63241/100000 * (5 * (k : ℝ)) := fun x hx => by nlinarith
-            apply hraw_le
-            interval_cases m <;> first
-              | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
-              | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
-    · exact hcase_hex false (17/5) (30094/100000) (13240/100000) (222436/100000) (63241/100000) (500/100) 245
-        (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+              have hraw_le : ∀ x : ℝ, x ≤ 40000/100000 → x ≤ 8000/100000 * (5 * (k : ℝ)) := fun x hx => by nlinarith
+              apply hraw_le
+              interval_cases m <;> first
+                | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
+                | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
+        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
+    · exact hcase_hex false (17/5) (30094/100000) (13240/100000) (222436/100000) (6000/100000) (500/100) 245
+        (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
         (by norm_num) (by norm_num) (by norm_num)
-        (fun _ => ⟨by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num) : (13240:ℝ)/100000 ≤ optRate (17/5) false 9).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
+        (fun _ => ⟨le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
+          le_optRate_of_le (by norm_num) (by norm_num) hK_gt (m0 := 9) (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
           fun k hk => by
-            have : Nat.gcd 5 3 = 1 := by decide
-            rw [this]; norm_num
+            simp only [Nat.reduceSub, show Nat.gcd 5 3 = 1 by decide]; norm_num
             set m := (K - 8) * 5 * k
-            have hm1 : 1 ≤ m := by nlinarith only [hk, hK_gt]
+            have hm5 : 5 ≤ m := by nlinarith only [hk, hK_gt]
             by_cases h9 : 9 ≤ m
             · have hrk : (13240 : ℝ) / 100000 ≤ optRate (17/5) false m :=
-                le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h9)
+                le_optRate_of_le (by norm_num) (by norm_num) h9 (m0 := 9) (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
               unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
             · have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
-              have hraw_le : ∀ x : ℝ, x ≤ 63241/100000 → x ≤ 63241/100000 * (3 * (k : ℝ)) := fun x hx => by nlinarith
-            apply hraw_le
-            interval_cases m <;> first
-              | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
-              | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
+              have hraw_le : ∀ x : ℝ, x ≤ 18000/100000 → x ≤ 6000/100000 * (3 * (k : ℝ)) := fun x hx => by nlinarith
+              apply hraw_le
+              interval_cases m <;> first
+                | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
+                | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
+        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
     · exact hcase_hex false (16/5) (30493/100000) (12655/100000) (219349/100000) (37966/100000) (549/100) 245
-        (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+        (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
         (by norm_num) (by norm_num) (by norm_num)
-        (fun _ => ⟨by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num) : (12655:ℝ)/100000 ≤ optRate (16/5) false 9).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
+        (fun _ => ⟨le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
+          (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num) : (12655:ℝ)/100000 ≤ optRate (16/5) false 9).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
           fun k hk => by
-            have : Nat.gcd 6 2 = 2 := by decide
-            rw [this]; norm_num
+            simp only [Nat.reduceSub, show Nat.gcd 6 2 = 2 by decide]; norm_num
             set m := (K - 8) * 3 * k
             have hm3 : 3 ≤ m := by nlinarith only [hk, hK_gt]
             by_cases h9 : 9 ≤ m
             · have hrk : (12655 : ℝ) / 100000 ≤ optRate (16/5) false m :=
-                le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h9)
+                le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h9)
               unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
             · have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
               have hraw_le : ∀ x : ℝ, x ≤ 37966/100000 → x ≤ 37966/100000 * (k : ℝ) := fun x hx => by nlinarith
-            apply hraw_le
-            interval_cases m <;> first
-              | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
-              | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
-    · exact hcase_hex false (17/5) (30094/100000) (13240/100000) (222436/100000) (63241/100000) (500/100) 245
-        (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+              apply hraw_le
+              interval_cases m <;> first
+                | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
+                | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
+        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
+    · exact hcase_hex false (17/5) (30094/100000) (13240/100000) (222436/100000) (7000/100000) (500/100) 245
+        (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
         (by norm_num) (by norm_num) (by norm_num)
-        (fun _ => ⟨by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num) : (13240:ℝ)/100000 ≤ optRate (17/5) false 9).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
+        (fun _ => ⟨le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
+          le_optRate_of_le (by norm_num) (by norm_num) hK_gt (m0 := 9) (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
           fun k hk => by
-            have : Nat.gcd 7 1 = 1 := by decide
-            rw [this]; norm_num
+            simp only [Nat.reduceSub, show Nat.gcd 7 1 = 1 by decide]; norm_num
             set m := (K - 8) * 7 * k
             have hm7 : 7 ≤ m := by nlinarith only [hk, hK_gt]
             by_cases h9 : 9 ≤ m
             · have hrk : (13240 : ℝ) / 100000 ≤ optRate (17/5) false m :=
-                le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h9)
+                le_optRate_of_le (by norm_num) (by norm_num) h9 (m0 := 9) (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)
               unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
             · have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
-              have hraw_le : ∀ x : ℝ, x ≤ 63241/100000 → x ≤ 63241/100000 * (k : ℝ) := fun x hx => by nlinarith
-            apply hraw_le
-            interval_cases m <;> first
-              | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
-              | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
+              have hraw_le : ∀ x : ℝ, x ≤ 7000/100000 → x ≤ 7000/100000 * (k : ℝ) := fun x hx => by nlinarith
+              apply hraw_le
+              interval_cases m <;> first
+                | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
+                | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
+        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨rfl, rfl⟩
     exact hcase_hex true (18/5) (29700/100000) (12798/100000) (225843/100000) (1/3) (755/100) 1900
-      (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+      (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
       (by norm_num) (by norm_num) (by norm_num) (by simp)
-      (fun _ => ⟨(by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num) : (29700:ℝ)/100000 ≤ optRate (18/5) true 8).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
-        by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
+      (fun _ => ⟨(le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num) : (29700:ℝ)/100000 ≤ optRate (18/5) true 8).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
+        le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
         fun k hk => by
-          have : Nat.gcd 2 5 = 1 := by decide
-          rw [this]; norm_num
+          simp only [Nat.reduceSub, show Nat.gcd 2 5 = 1 by decide]; norm_num
           set m := (K - 7) * 2 * k
           have hm2 : 2 ≤ m := by nlinarith only [hk, hK_gt]
           by_cases h8 : 8 ≤ m
           · have hrk : (29700 : ℝ) / 100000 ≤ optRate (18/5) true m :=
-              le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h8)
+              le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h8)
             unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
           · have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
             have hraw_le : ∀ x : ℝ, x ≤ 1 → x ≤ (1/3) * (5 * (k : ℝ)) := fun x hx => by nlinarith
             apply hraw_le
             interval_cases m <;> first
-              | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
+              | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
               | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
+      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
   · rintro ⟨rfl, hs3⟩
     have hs_cases : s = 3 ∨ s = 4 ∨ s = 5 ∨ s = 6 := by omega
     rcases hs_cases with rfl | rfl | rfl | rfl
     · exact hcase_hex false (17/5) (29358/100000) (12859/100000) (222436/100000) (9646/100000) (430/100) 75
-        (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+        (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
         (by norm_num) (by norm_num) (by norm_num)
-        (fun _ => ⟨by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num) : (12859:ℝ)/100000 ≤ optRate (17/5) false 8).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
+        (fun _ => ⟨le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
+          (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num) : (12859:ℝ)/100000 ≤ optRate (17/5) false 8).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
           fun k hk => by
-            have : Nat.gcd 3 4 = 1 := by decide
-            rw [this]; norm_num
+            simp only [Nat.reduceSub, show Nat.gcd 3 4 = 1 by decide]; norm_num
             set m := (K - 7) * 3 * k
             have hm3 : 3 ≤ m := by nlinarith only [hk, hK_gt]
             by_cases h8 : 8 ≤ m
             · have hrk : (12859 : ℝ) / 100000 ≤ optRate (17/5) false m :=
-                le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h8)
+                le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h8)
               unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
             · have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
               have hraw_le : ∀ x : ℝ, x ≤ 4 * (9646/100000) → x ≤ 9646/100000 * (4 * (k : ℝ)) := fun x hx => by nlinarith
-            apply hraw_le
-            interval_cases m <;> first
-              | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
-              | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
-    · exact hcase_hex false (18/5) (29000/100000) (13331/100000) (225843/100000) (7300/100000) (428/100) 75
-        (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+              apply hraw_le
+              interval_cases m <;> first
+                | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
+                | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
+        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
+    · exact hcase_hex false (18/5) (29000/100000) (13330/100000) (225843/100000) (7300/100000) (428/100) 75
+        (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
         (by norm_num) (by norm_num) (by norm_num)
-        (fun _ => ⟨by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num) : (13331:ℝ)/100000 ≤ optRate (18/5) false 8).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
+        (fun _ => ⟨le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
+          (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num) : (13330:ℝ)/100000 ≤ optRate (18/5) false 8).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
           fun k hk => by
-            have : Nat.gcd 4 3 = 1 := by decide
-            rw [this]; norm_num
+            simp only [Nat.reduceSub, show Nat.gcd 4 3 = 1 by decide]; norm_num
             set m := (K - 7) * 4 * k
             have hm4 : 4 ≤ m := by nlinarith only [hk, hK_gt]
             by_cases h8 : 8 ≤ m
-            · have hrk : (13331 : ℝ) / 100000 ≤ optRate (18/5) false m :=
-                le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h8)
+            · have hrk : (13330 : ℝ) / 100000 ≤ optRate (18/5) false m :=
+                le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h8)
               unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
             · have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
               have hraw_le : ∀ x : ℝ, x ≤ 3 * (7300/100000) → x ≤ 7300/100000 * (3 * (k : ℝ)) := fun x hx => by nlinarith
-            apply hraw_le
-            interval_cases m <;> first
-              | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
-              | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
-    · exact hcase_hex false (18/5) (29000/100000) (13331/100000) (225843/100000) (7000/100000) (428/100) 75
-        (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+              apply hraw_le
+              interval_cases m <;> first
+                | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
+                | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
+        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
+    · exact hcase_hex false (18/5) (29000/100000) (13330/100000) (225843/100000) (7000/100000) (428/100) 75
+        (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
         (by norm_num) (by norm_num) (by norm_num)
-        (fun _ => ⟨by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num) : (13331:ℝ)/100000 ≤ optRate (18/5) false 8).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
+        (fun _ => ⟨le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
+          (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num) : (13330:ℝ)/100000 ≤ optRate (18/5) false 8).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
           fun k hk => by
-            have : Nat.gcd 5 2 = 1 := by decide
-            rw [this]; norm_num
+            simp only [Nat.reduceSub, show Nat.gcd 5 2 = 1 by decide]; norm_num
             set m := (K - 7) * 5 * k
             have hm5 : 5 ≤ m := by nlinarith only [hk, hK_gt]
             by_cases h8 : 8 ≤ m
-            · have hrk : (13331 : ℝ) / 100000 ≤ optRate (18/5) false m :=
-                le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h8)
+            · have hrk : (13330 : ℝ) / 100000 ≤ optRate (18/5) false m :=
+                le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h8)
               unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
             · have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
               have hraw_le : ∀ x : ℝ, x ≤ 2 * (7000/100000) → x ≤ 7000/100000 * (2 * (k : ℝ)) := fun x hx => by nlinarith
-            apply hraw_le
-            interval_cases m <;> first
-              | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
-              | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
-    · exact hcase_hex false (18/5) (29000/100000) (13331/100000) (225843/100000) (8200/100000) (428/100) 75
-        (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
+              apply hraw_le
+              interval_cases m <;> first
+                | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
+                | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
+        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
+    · exact hcase_hex false (18/5) (29000/100000) (13330/100000) (225843/100000) (8200/100000) (428/100) 75
+        (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
         (by norm_num) (by norm_num) (by norm_num)
-        (fun _ => ⟨by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num),
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num) : (13331:ℝ)/100000 ≤ optRate (18/5) false 8).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
+        (fun _ => ⟨le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num),
+          (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num) : (13330:ℝ)/100000 ≤ optRate (18/5) false 8).trans (optRate_mono (by norm_num) (by norm_num) hK_gt),
           fun k hk => by
-            have : Nat.gcd 6 1 = 1 := by decide
-            rw [this]; norm_num
+            simp only [Nat.reduceSub, show Nat.gcd 6 1 = 1 by decide]; norm_num
             set m := (K - 7) * 6 * k
             have hm6 : 6 ≤ m := by nlinarith only [hk, hK_gt]
             by_cases h8 : 8 ≤ m
-            · have hrk : (13331 : ℝ) / 100000 ≤ optRate (18/5) false m :=
-                le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h8)
+            · have hrk : (13330 : ℝ) / 100000 ≤ optRate (18/5) false m :=
+                le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h8)
               unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
             · have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
               have hraw_le : ∀ x : ℝ, x ≤ 8200/100000 → x ≤ 8200/100000 * (k : ℝ) := fun x hx => by nlinarith
-            apply hraw_le
-            interval_cases m <;> first
-              | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
-              | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
-        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by beal_num)
+              apply hraw_le
+              interval_cases m <;> first
+                | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
+                | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)⟩)
+        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff]) (by push_cast; beal_num)
 
 /-! ## 7. Explicit finite `c` / `n` bounds for all 8 `hexFib8` signatures -/
 
@@ -1614,7 +1573,7 @@ theorem scaled_hexFib8_bounds {a b c n K z s U V1 V2 : ℕ}
     (hp : PythPrim a b c) (hn : 2 ≤ n)
     (hr : ScaledReduced a b c n K z s U V1 V2)
     (hmem : (K, z, s) ∈ Reduction.hexFib8) :
-    ((K, z, s) = (6, 5, 4) → c ≤ 1135) ∧
+    ((K, z, s) = (6, 5, 4) → c ≤ 1150) ∧
     ((K, z, s) = (7, 5, 3) → c ≤ 3750) ∧
     ((K, z, s) = (7, 5, 4) → c ≤ 1700) ∧
     ((K, z, s) = (7, 6, 2) → c ≤ 700000000 ∧ n ≤ 161) ∧
@@ -1633,8 +1592,9 @@ theorem scaled_hexFib8_bounds {a b c n K z s U V1 V2 : ℕ}
     have hps := scaled_primSum hp hn hr
     have hfT : Full 5 (c ^ 5) := Full.pow hp.2.2.1 5
     have hvalid : ValidQ Fiber.four (5 / 2) 5 (5679 / 10000) := by
-      constructor <;> simp [unitGainQ, minM, s, score, weightLog, same, cap] <;> beal_num
-    have hexp : expenseQ Fiber.four (5 / 2) 1 ≤ 2019 / 1000 := by
+      refine ⟨by norm_num, by simp [Fiber.minM]; norm_num, by simp [Fiber.cap]; norm_num, ?_⟩
+      simp [unitGainQ, Fiber.s, score, Shape.weightLog, Fiber.same]; beal_num
+    have hexp : expenseQ Fiber.four (5 / 2) 1 ≤ 20186 / 10000 := by
       simp [expenseQ, s, delta, e, d, k, Shape.n, budget, totalLoss]; beal_num
     have hd4 : Fiber.four.d = 4 := by simp [d, k, s, Shape.n]; norm_num
     have htaxU : primeSum (fiberTax Fiber.four (U ^ 6 * n)) = 0 := by
@@ -1661,15 +1621,16 @@ theorem scaled_hexFib8_bounds {a b c n K z s U V1 V2 : ℕ}
           rw [if_neg (by omega), max_eq_left (by have : (4 : ℝ) ≤ _ := by exact_mod_cast hge; linarith)]
         · simp [Nat.factorization_eq_zero_of_not_dvd hd]
       unfold primeSum; simp [hz]
+    have hc_posR : (0 : ℝ) < (c : ℝ) := by exact_mod_cast hp.2.2.1
     by_cases hsmall : log (c : ℝ) < 18 / 5
-    · exact le_of_log_lt_log_succ hp.2.2.1 (lt_trans hsmall (by push_cast; beal_num : (18 : ℝ) / 5 < log ((1136 : ℕ) : ℝ)))
+    · exact le_of_log_lt_log_succ hp.2.2.1 (lt_trans hsmall (by push_cast; beal_num : (18 : ℝ) / 5 < log ((1151 : ℕ) : ℝ)))
     · push Not at hsmall
       have htop' : log (((U ^ 6 * n : ℕ) : ℝ) ^ (2 / Fiber.four.d) + ((V2 ^ 4 : ℕ) : ℝ) ^ (2 / Fiber.four.d)) ≤
           (5 / 2) * log (c : ℝ) + log (29 / 20 : ℝ) := by
         rw [hd4, show (2 : ℝ) / 4 = 1 / 2 by norm_num]
         have h1 : ((U ^ 6 * n : ℕ) : ℝ) ^ ((1 : ℝ) / 2) ≤ (c : ℝ) ^ ((5 : ℝ) / 2) := by
           have := Real.rpow_le_rpow (by positivity) (by exact_mod_cast (show U ^ 6 * n ≤ c ^ 5 by have := hr.heq; omega)) (by norm_num : (0 : ℝ) ≤ 1 / 2)
-          rwa [Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul (by positivity), show (5 : ℝ) * (1 / 2) = 5 / 2 by norm_num] at this
+          rwa [Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul hc_posR.le, show (5 : ℝ) * (1 / 2) = 5 / 2 by norm_num] at this
         have hV2_bd : ((V2 ^ 4 : ℕ) : ℝ) ^ ((1 : ℝ) / 2) ≤ (9 / 20 : ℝ) * (c : ℝ) ^ ((5 : ℝ) / 2) := by
           have : (400 : ℝ) / 81 * ((V2 ^ 4 : ℕ) : ℝ) ≤ ((c ^ 5 : ℕ) : ℝ) := by
             have h5 : 5 * V2 ^ 4 ≤ c ^ 5 := by
@@ -1679,95 +1640,105 @@ theorem scaled_hexFib8_bounds {a b c n K z s U V1 V2 : ℕ}
             linarith [show (0 : ℝ) ≤ ((V2 ^ 4 : ℕ) : ℝ) by positivity]
           have hr' := Real.rpow_le_rpow (by positivity) this (by norm_num : (0 : ℝ) ≤ 1 / 2)
           rw [Real.mul_rpow (by norm_num) (by positivity),
-            show ((400 : ℝ) / 81) ^ ((1 : ℝ) / 2) = 20 / 9 by rw [← Real.sqrt_eq_rpow]; norm_num,
-            Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul (by positivity),
+            show ((400 : ℝ) / 81) ^ ((1 : ℝ) / 2) = 20 / 9 by
+              rw [← Real.sqrt_eq_rpow, Real.sqrt_div (by norm_num),
+                show (400 : ℝ) = 20 ^ 2 by norm_num, show (81 : ℝ) = 9 ^ 2 by norm_num,
+                Real.sqrt_sq (by norm_num), Real.sqrt_sq (by norm_num)],
+            Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul hc_posR.le,
             show (5 : ℝ) * (1 / 2) = 5 / 2 by norm_num] at hr'
           linarith
-        have hlog := Real.log_le_log (by positivity) (show _ ≤ (29 / 20 : ℝ) * (c : ℝ) ^ ((5 : ℝ) / 2) by linarith)
-        rw [Real.log_mul (by norm_num) (by positivity), Real.log_rpow (by positivity)] at hlog
+        have hUn_posR : (0 : ℝ) < ((U ^ 6 * n : ℕ) : ℝ) ^ ((1 : ℝ) / 2) :=
+          Real.rpow_pos_of_pos (by exact_mod_cast mul_pos (pow_pos hU_pos 6) (by omega : 0 < n)) _
+        have hV2p_posR : (0 : ℝ) < ((V2 ^ 4 : ℕ) : ℝ) ^ ((1 : ℝ) / 2) :=
+          Real.rpow_pos_of_pos (by exact_mod_cast pow_pos hr.hV2_pos 4) _
+        have hlog := Real.log_le_log (add_pos hUn_posR hV2p_posR) (show _ ≤ (29 / 20 : ℝ) * (c : ℝ) ^ ((5 : ℝ) / 2) by linarith)
+        rw [Real.log_mul (by norm_num) (Real.rpow_pos_of_pos hc_posR _).ne', Real.log_rpow hc_posR] at hlog
         linarith
       have hA_big : (9 : ℝ) ≤ (5 / 2) * log (c : ℝ) + log (29 / 20 : ℝ) := by
         have : 0 ≤ log (29 / 20 : ℝ) := Real.log_nonneg (by norm_num)
         linarith
       have hfib := fiberQ_on_PrimSum gH hps hfT hvalid hA_big htop'
       rw [log_pow_eq, htaxU, htaxV, sub_zero, sub_zero] at hfib
-      have hlogc_lt : log (c : ℝ) < log ((1136 : ℕ) : ℝ) := by
-        have h29 : log (29 / 20 : ℝ) ≤ 372 / 1000 := by beal_num
-        have h1136 : (7035 : ℝ) / 1000 ≤ log ((1136 : ℕ) : ℝ) := by push_cast; beal_num
+      have hlogc_lt : log (c : ℝ) < log ((1151 : ℕ) : ℝ) := by
+        have h29 : log (29 / 20 : ℝ) ≤ 3716 / 10000 := by beal_num
+        have h1151 : (7048 : ℝ) / 1000 ≤ log ((1151 : ℕ) : ℝ) := by push_cast; beal_num
         linarith
       exact le_of_log_lt_log_succ hp.2.2.1 hlogc_lt
   · -- (7, 5, 3)
     intro h; simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
     have hlc := scaled_hex_core hp hn hr true (q := 19/5) (rA := 28645/100000) (rJ := 11055/100000)
       (oh := 229472/100000) (α := 3120/100000) (B := 822/100)
-      (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
-      (by norm_num) (by norm_num) (by simp) (fun _ => by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
+      (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
+      (by norm_num) (by norm_num) (by simp) (fun _ => le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
       (by simp)
       (fun _ => scaled_loss_sum_le_max hp hr
         (scaled_lossAtOpt_le hp hn hr (by norm_num) (by norm_num)
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (by norm_num) fun k hk => by
-          have : Nat.gcd 3 2 = 1 := by decide
-          rw [this]; norm_num
+          (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (by norm_num) fun k hk => by
+          simp only [Nat.reduceSub, show Nat.gcd 3 2 = 1 by decide]; norm_num
           by_cases h7 : 7 ≤ 6 * k
           · have hrk : (28645 : ℝ) / 100000 ≤ optRate (19/5) true (6 * k) :=
-              le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h7)
+              le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h7)
             unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
           · have hk1 : k = 1 := by omega
             subst hk1; simp only [mul_one]
             apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num)
             simp only [score, weightLog]; push_cast; beal_num)
         le_rfl (by norm_num) (by norm_num) (lossC_V2_coeff hr.hV2_pos))
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
     exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (822 : ℝ) / 100 < log ((3751 : ℕ) : ℝ)))
   · -- (7, 5, 4)
     intro h; simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
     have hlc := scaled_hex_core hp hn hr true (q := 19/5) (rA := 28645/100000) (rJ := 11055/100000)
       (oh := 229472/100000) (α := 0) (B := 742/100)
-      (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
-      (by norm_num) (by norm_num) (by simp) (fun _ => by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
+      (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
+      (by norm_num) (by norm_num) (by simp) (fun _ => le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
       (by simp)
       (fun _ => scaled_loss_sum_le_max hp hr
         (scaled_lossAtOpt_le hp hn hr (by norm_num) (by norm_num)
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) le_rfl fun k hk => by
-          have : Nat.gcd 4 1 = 1 := by decide
-          rw [this]; norm_num
+          (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) le_rfl fun k hk => by
+          simp only [Nat.reduceSub, show Nat.gcd 4 1 = 1 by decide]; norm_num
           have h7 : 7 ≤ 8 * k := by omega
           have hrk : (28645 : ℝ) / 100000 ≤ optRate (19/5) true (8 * k) :=
-            le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h7)
+            le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h7)
           unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; norm_num)
         le_rfl (by norm_num) le_rfl (lossC_V2_coeff hr.hV2_pos))
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
     exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (742 : ℝ) / 100 < log ((1701 : ℕ) : ℝ)))
   · -- (7, 6, 2): c ≤ 700,000,000 from Global.hex(19/5), and n ≤ 161 from Fiber.six(33/10)!
     intro h; simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
     constructor
     · have hlc := scaled_hex_core hp hn hr false (q := 19/5) (rA := 27604/100000) (rJ := 13188/100000)
         (oh := 229472/100000) (α := 1/3) (B := 2036/100)
-        (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
-        (by norm_num) (by norm_num) (fun _ => by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (by simp)
+        (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
+        (by norm_num) (by norm_num) (fun _ => le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (by simp)
         (fun _ => scaled_loss_sum_le_max hp hr
           (scaled_lossAtOpt_le hp hn hr (by norm_num) (by norm_num)
-            (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (by norm_num) fun k hk => by
-            have : Nat.gcd 2 4 = 2 := by decide
-            rw [this]; norm_num
+            (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (by norm_num) fun k hk => by
+            simp only [Nat.reduceSub, show Nat.gcd 2 4 = 2 by decide]; norm_num
             by_cases h7 : 7 ≤ k
             · have hrk : (13188 : ℝ) / 100000 ≤ optRate (19/5) false k :=
-                le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h7)
+                le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h7)
               unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
             · interval_cases k <;> first
-            | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
+            | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
             | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num))
           le_rfl (by norm_num) (by norm_num) (lossC_V2_coeff hr.hV2_pos))
-        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+        (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
       exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (2036 : ℝ) / 100 < log ((700000001 : ℕ) : ℝ)))
     · -- Fiber.six at q = 33/10, M = 6, D = 5/6
+      have hc_posR : (0 : ℝ) < (c : ℝ) := by exact_mod_cast hp.2.2.1
+      have hn_pos : 0 < n := by omega
+      have hn_posR : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hn_pos
+      have hV2_posR : (0 : ℝ) < (V2 : ℝ) := by exact_mod_cast hr.hV2_pos
       have hV1_eq : V1 = n ^ 2 := by
-        have h1 : V1 ^ 2 = (n ^ 2) ^ 2 := by simpa [pow_mul] using hr.hV1_eq
+        have h1 : V1 ^ 2 = (n ^ 2) ^ 2 := calc
+          V1 ^ 2 = n ^ 4 := hr.hV1_eq
+          _ = (n ^ 2) ^ 2 := by ring
         exact (Nat.pow_left_inj (by norm_num : 2 ≠ 0)).mp h1
       have hlogc_ge : 2 * log (n : ℝ) ≤ log (c : ℝ) := by
         have h1 : ((n ^ 2 : ℕ) : ℝ) ≤ (c : ℝ) := by
           exact_mod_cast (show n ^ 2 ≤ c by rw [← hV1_eq]; exact (Nat.le_mul_of_pos_right V1 hr.hV2_pos).trans hV_lt_c.le)
-        have h2 := Real.log_le_log (by positivity) h1
+        have h2 := Real.log_le_log (by exact_mod_cast pow_pos hn_pos 2) h1
         rwa [log_pow_eq] at h2
       by_cases hsmall : 2 * log (c : ℝ) + log (9 / 8 : ℝ) < 9
       · have hlogn_lt : log (n : ℝ) < log (162 : ℝ) := by
@@ -1775,14 +1746,15 @@ theorem scaled_hexFib8_bounds {a b c n K z s U V1 V2 : ℕ}
           have : (5 : ℝ) ≤ log (162 : ℝ) := by beal_num
           linarith
         have : n < 162 := by
-          have : (n : ℝ) < (162 : ℝ) := by rwa [Real.log_lt_log_iff (by positivity) (by norm_num)] at hlogn_lt
+          have : (n : ℝ) < (162 : ℝ) := by rwa [Real.log_lt_log_iff hn_posR (by norm_num)] at hlogn_lt
           exact_mod_cast this
         omega
       · push Not at hsmall
         have hps := scaled_primSum hp hn hr
         have hfT : Full 6 (c ^ 6) := Full.pow hp.2.2.1 6
         have hvalid : ValidQ Fiber.six (33 / 10) 6 (4525 / 10000) := by
-          constructor <;> simp [unitGainQ, minM, s, score, weightLog, same, cap] <;> beal_num
+          refine ⟨by norm_num, by simp [Fiber.minM]; norm_num, by simp [Fiber.cap]; norm_num, ?_⟩
+      simp [unitGainQ, Fiber.s, score, Shape.weightLog, Fiber.same]; beal_num
         have hexp : expenseQ Fiber.six (33 / 10) 1 ≤ 2912 / 1000 := by
           simp [expenseQ, s, delta, e, d, k, Shape.n, budget, totalLoss]; beal_num
         have hd6 : Fiber.six.d = 6 := by simp [d, k, s, Shape.n]; norm_num
@@ -1801,12 +1773,16 @@ theorem scaled_hexFib8_bounds {a b c n K z s U V1 V2 : ℕ}
             have hr' := Real.rpow_le_rpow (by positivity) (by exact_mod_cast h512 : (512 : ℝ) * ((V2 ^ 2 : ℕ) : ℝ) ≤ ((c ^ 6 : ℕ) : ℝ)) (by norm_num : (0 : ℝ) ≤ 1 / 3)
             rw [Real.mul_rpow (by norm_num) (by positivity),
               show (512 : ℝ) ^ ((1 : ℝ) / 3) = 8 by
-                rw [show (512 : ℝ) = (8 : ℝ) ^ (3 : ℕ) by norm_num, ← Real.rpow_natCast, ← Real.rpow_mul (by norm_num)]; norm_num,
-              Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul (by positivity),
+                rw [show (512 : ℝ) = (8 : ℝ) ^ (3 : ℕ) by norm_num, ← Real.rpow_natCast, ← Real.rpow_mul (by norm_num)]; push_cast; norm_num,
+              Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul hc_posR.le,
               show (6 : ℝ) * (1 / 3) = 2 by norm_num] at hr'
             linarith
-          have hlog := Real.log_le_log (by positivity) (show _ ≤ (9 / 8 : ℝ) * (c : ℝ) ^ (2 : ℝ) by linarith)
-          rw [Real.log_mul (by norm_num) (by positivity), Real.log_rpow (by positivity)] at hlog
+          have hUn_posR : (0 : ℝ) < ((U ^ 7 * n : ℕ) : ℝ) ^ ((1 : ℝ) / 3) :=
+            Real.rpow_pos_of_pos (by exact_mod_cast mul_pos (pow_pos hU_pos 7) hn_pos) _
+          have hV2p_posR : (0 : ℝ) < ((V2 ^ 2 : ℕ) : ℝ) ^ ((1 : ℝ) / 3) :=
+            Real.rpow_pos_of_pos (by exact_mod_cast pow_pos hr.hV2_pos 2) _
+          have hlog := Real.log_le_log (add_pos hUn_posR hV2p_posR) (show _ ≤ (9 / 8 : ℝ) * (c : ℝ) ^ (2 : ℝ) by linarith)
+          rw [Real.log_mul (by norm_num) (Real.rpow_pos_of_pos hc_posR _).ne', Real.log_rpow hc_posR] at hlog
           linarith
         have hfib := fiberQ_on_PrimSum gH hps hfT hvalid hsmall htop
         have htaxU : primeSum (fiberTax Fiber.six (U ^ 7 * n)) ≤ (5 / 6) * log (n : ℝ) := by
@@ -1833,7 +1809,7 @@ theorem scaled_hexFib8_bounds {a b c n K z s U V1 V2 : ℕ}
           unfold fiberTax; rw [hd6]
           by_cases hpV : p.val ∣ V2
           · have hp1 : 1 ≤ V2.factorization p.val := p.property.factorization_pos_of_dvd hr.hV2_pos.ne' hpV
-            rw [if_neg (by omega), Nat.factorization_pow, Finsupp.smul_apply, smul_eq_mul]
+            rw [Nat.factorization_pow, Finsupp.smul_apply, smul_eq_mul, if_neg (by omega)]
             have hmax : max (0 : ℝ) (1 - ((2 * V2.factorization p.val : ℕ) : ℝ) / 6) ≤ 2 / 3 :=
               max_le (by norm_num) (by have : (1 : ℝ) ≤ (V2.factorization p.val : ℝ) := by exact_mod_cast hp1; push_cast; linarith)
             nlinarith only [hmax, show (1 : ℝ) ≤ (V2.factorization p.val : ℝ) by exact_mod_cast hp1]
@@ -1841,8 +1817,9 @@ theorem scaled_hexFib8_bounds {a b c n K z s U V1 V2 : ℕ}
             simp [Nat.factorization_eq_zero_of_not_dvd hnd]
         have hlogV2 : log (V2 : ℝ) ≤ log (c : ℝ) - 2 * log (n : ℝ) := by
           have h1 : ((n ^ 2 : ℕ) : ℝ) * (V2 : ℝ) ≤ (c : ℝ) := by exact_mod_cast (hV1_eq ▸ hV_lt_c.le)
-          have h2 := Real.log_le_log (by positivity) h1
-          rw [Real.log_mul (by positivity) (by positivity), log_pow_eq] at h2
+          have hn2_posR : (0 : ℝ) < ((n ^ 2 : ℕ) : ℝ) := by exact_mod_cast pow_pos hn_pos 2
+          have h2 := Real.log_le_log (mul_pos hn2_posR hV2_posR) h1
+          rw [Real.log_mul hn2_posR.ne' hV2_posR.ne', log_pow_eq] at h2
           linarith
         rw [log_pow_eq] at hfib
         have hlogn_lt : log (n : ℝ) < log ((162 : ℕ) : ℝ) := by
@@ -1850,93 +1827,90 @@ theorem scaled_hexFib8_bounds {a b c n K z s U V1 V2 : ℕ}
           have h162 : (5087 : ℝ) / 1000 ≤ log ((162 : ℕ) : ℝ) := by push_cast; beal_num
           nlinarith only [hfib, htaxU, htaxV, hlogV2, hlogc_ge, hexp, h98, h162]
         have : n < 162 := by
-          have : (n : ℝ) < (162 : ℝ) := by rwa [Real.log_lt_log_iff (by positivity) (by norm_num)] at hlogn_lt
+          push_cast at hlogn_lt
+          have : (n : ℝ) < (162 : ℝ) := by rwa [Real.log_lt_log_iff hn_posR (by norm_num)] at hlogn_lt
           exact_mod_cast this
         omega
   · -- (7, 6, 4)
     intro h; simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
     have hlc := scaled_hex_core hp hn hr false (q := 17/5) (rA := 28209/100000) (rJ := 12300/100000)
       (oh := 222436/100000) (α := 24601/100000) (B := 12205/1000)
-      (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
-      (by norm_num) (by norm_num) (fun _ => by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (by simp)
+      (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
+      (by norm_num) (by norm_num) (fun _ => le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (by simp)
       (fun _ => scaled_loss_sum_le_max hp hr
         (scaled_lossAtOpt_le hp hn hr (by norm_num) (by norm_num)
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (by norm_num) fun k hk => by
-          have : Nat.gcd 4 2 = 2 := by decide
-          rw [this]; norm_num
+          (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (by norm_num) fun k hk => by
+          simp only [Nat.reduceSub, show Nat.gcd 4 2 = 2 by decide]; norm_num
           by_cases h7 : 7 ≤ 2 * k
           · have hrk : (12300 : ℝ) / 100000 ≤ optRate (17/5) false (2 * k) :=
-              le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h7)
+              le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h7)
             unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
           · interval_cases k <;> first
-            | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
+            | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
             | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num))
         le_rfl (by norm_num) (by norm_num) (lossC_V2_coeff hr.hV2_pos))
-      (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
     exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (12205 : ℝ) / 1000 < log ((200001 : ℕ) : ℝ)))
   · -- (7, 6, 5)
     intro h; simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
     have hlc := scaled_hex_core hp hn hr false (q := 19/5) (rA := 27604/100000) (rJ := 13188/100000)
       (oh := 229472/100000) (α := 10658/100000) (B := 683/100)
-      (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
-      (by norm_num) (by norm_num) (fun _ => by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (by simp)
+      (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
+      (by norm_num) (by norm_num) (fun _ => le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (by simp)
       (fun _ => scaled_loss_sum_le_max hp hr
         (scaled_lossAtOpt_le hp hn hr (by norm_num) (by norm_num)
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (by norm_num) fun k hk => by
-          have : Nat.gcd 5 1 = 1 := by decide
-          rw [this]; norm_num
+          (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (by norm_num) fun k hk => by
+          simp only [Nat.reduceSub, show Nat.gcd 5 1 = 1 by decide]; norm_num
           by_cases h7 : 7 ≤ 5 * k
           · have hrk : (13188 : ℝ) / 100000 ≤ optRate (19/5) false (5 * k) :=
-              le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h7)
+              le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h7)
             unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
           · have hk1 : k = 1 := by omega
             subst hk1; simp only [mul_one]
             apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num)
             simp only [score, weightLog]; push_cast; beal_num)
         le_rfl (by norm_num) (by norm_num) (lossC_V2_coeff hr.hV2_pos))
-      (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
     exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (683 : ℝ) / 100 < log ((931 : ℕ) : ℝ)))
   · -- (8, 6, 5)
     intro h; simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
     have hlc := scaled_hex_core hp hn hr true (q := 18/5) (rA := 29700/100000) (rJ := 11969/100000)
       (oh := 225843/100000) (α := 0) (B := 495/100)
-      (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
-      (by norm_num) (by norm_num) (by simp) (fun _ => by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
+      (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
+      (by norm_num) (by norm_num) (by simp) (fun _ => le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
       (by simp)
       (fun _ => scaled_loss_sum_le_max hp hr
         (scaled_lossAtOpt_le hp hn hr (by norm_num) (by norm_num)
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) le_rfl fun k hk => by
-          have : Nat.gcd 5 1 = 1 := by decide
-          rw [this]; norm_num
+          (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) le_rfl fun k hk => by
+          simp only [Nat.reduceSub, show Nat.gcd 5 1 = 1 by decide]; norm_num
           have h8 : 8 ≤ 10 * k := by omega
           have hrk : (29700 : ℝ) / 100000 ≤ optRate (18/5) true (10 * k) :=
-            le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h8)
+            le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h8)
           unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; norm_num)
         le_rfl (by norm_num) le_rfl (lossC_V2_coeff hr.hV2_pos))
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
     exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (495 : ℝ) / 100 < log ((146 : ℕ) : ℝ)))
   · -- (10, 6, 4)
     intro h; simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
     have hlc := scaled_hex_core hp hn hr true (q := 18/5) (rA := 30513/100000) (rJ := 11969/100000)
       (oh := 225843/100000) (α := 6497/100000) (B := 497/100)
-      (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
-      (by norm_num) (by norm_num) (by simp) (fun _ => by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num))
+      (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
+      (by norm_num) (by norm_num) (by simp) (fun _ => le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num))
       (by simp)
       (fun _ => scaled_loss_sum_le_max hp hr
         (scaled_lossAtOpt_le hp hn hr (by norm_num) (by norm_num)
-          (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (by norm_num) fun k hk => by
-          have : Nat.gcd 4 2 = 2 := by decide
-          rw [this]; norm_num
+          (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (by norm_num) fun k hk => by
+          simp only [Nat.reduceSub, show Nat.gcd 4 2 = 2 by decide]; norm_num
           by_cases h10 : 10 ≤ 8 * k
           · have hrk : (30513 : ℝ) / 100000 ≤ optRate (18/5) true (8 * k) :=
-              le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h10)
+              le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h10)
             unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
           · have hk1 : k = 1 := by omega
             subst hk1; simp only [mul_one]
             apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num)
             simp only [score, weightLog]; push_cast; beal_num)
         le_rfl (by norm_num) (by norm_num) (lossC_V2_coeff hr.hV2_pos))
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
     exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (497 : ℝ) / 100 < log ((146 : ℕ) : ℝ)))
 
 /-! ## 8. Clamps for `(7, 6, 1)` and `(7, 6, 3)` (ready for Package 2 Runge certs) -/
@@ -1951,6 +1925,10 @@ theorem scaled_761_fiber_clamp {a b c n U V1 V2 : ℕ}
   have hU_pos : 0 < U := by rcases hr.uv_perm with ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> [exact hp.1; exact hp.2.1]
   have hV_lt_c : V1 * V2 < c := by rcases hr.uv_perm with ⟨_, h⟩ | ⟨_, h⟩ <;> rw [h] <;> assumption
   have hV2_lt_c : V2 < c := lt_of_le_of_lt (Nat.le_mul_of_pos_left V2 (by have := hr.hV1_gt; omega)) hV_lt_c
+  have hc_posR : (0 : ℝ) < (c : ℝ) := by exact_mod_cast hp.2.2.1
+  have hn_pos : 0 < n := by omega
+  have hn_posR : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hn_pos
+  have hV2_posR : (0 : ℝ) < (V2 : ℝ) := by exact_mod_cast hr.hV2_pos
   have hV1_eq : V1 = n ^ 5 := by simpa using hr.hV1_eq
   have hlogc_cap : log (c : ℝ) ≤ 3143 / 100 := by
     have h45 : (4 : ℝ) / 5 * ((c ^ 6 : ℕ) : ℝ) ≤ ((U ^ 7 * n : ℕ) : ℝ) := by
@@ -1962,27 +1940,30 @@ theorem scaled_761_fiber_clamp {a b c n U V1 V2 : ℕ}
       linarith
     have hle : ((U ^ 7 * n : ℕ) : ℝ) ≤ ((U * n : ℕ) : ℝ) ^ 7 := by
       exact_mod_cast (show U ^ 7 * n ≤ (U * n) ^ 7 by rw [mul_pow]; exact Nat.mul_le_mul_left _ (Nat.le_self_pow (by norm_num) n))
-    have hlog := Real.log_le_log (by positivity) (h45.trans hle)
-    rw [Real.log_mul (by norm_num) (by positivity), log_pow_eq, Real.log_pow] at hlog
+    have hc6_posR : (0 : ℝ) < ((c ^ 6 : ℕ) : ℝ) := by exact_mod_cast pow_pos hp.2.2.1 6
+    have hUn_posR : (0 : ℝ) < ((U * n : ℕ) : ℝ) := by exact_mod_cast mul_pos hU_pos hn_pos
+    have hlog := Real.log_le_log (mul_pos (by norm_num) hc6_posR) (h45.trans hle)
+    rw [Real.log_mul (by norm_num) hc6_posR.ne', log_pow_eq, Real.log_pow] at hlog
     have h54 : -log (4 / 5 : ℝ) = log (5 / 4 : ℝ) := by rw [← Real.log_inv]; norm_num
     linarith [prim_log_5_4]
   refine ⟨?_, hlogc_cap⟩
   by_cases hsmall : 2 * log (c : ℝ) + log (15 / 14 : ℝ) < 9
   · have hlogn : 5 * log (n : ℝ) ≤ log (c : ℝ) := by
       have h1 : ((n ^ 5 : ℕ) : ℝ) ≤ (c : ℝ) := by exact_mod_cast (hV1_eq ▸ (Nat.le_mul_of_pos_right V1 hr.hV2_pos).trans hV_lt_c.le)
-      have h2 := Real.log_le_log (by positivity) h1
+      have h2 := Real.log_le_log (by exact_mod_cast pow_pos hn_pos 5) h1
       rwa [log_pow_eq] at h2
     have : 0 ≤ log (15 / 14 : ℝ) := Real.log_nonneg (by norm_num)
     have : log (n : ℝ) < log (8 : ℝ) := by have : (2 : ℝ) ≤ log (8 : ℝ) := by beal_num; linarith
     have : n < 8 := by
-      have : (n : ℝ) < 8 := by rwa [Real.log_lt_log_iff (by positivity) (by norm_num)] at this
+      have : (n : ℝ) < 8 := by rwa [Real.log_lt_log_iff hn_posR (by norm_num)] at this
       exact_mod_cast this
     omega
   · push Not at hsmall
     have hps := scaled_primSum hp hn hr
     have hfT : Full 6 (c ^ 6) := Full.pow hp.2.2.1 6
     have hvalid : ValidQ Fiber.six (17 / 5) 6 (4527 / 10000) := by
-      constructor <;> simp [unitGainQ, minM, s, score, weightLog, same, cap] <;> beal_num
+      refine ⟨by norm_num, by simp [Fiber.minM]; norm_num, by simp [Fiber.cap]; norm_num, ?_⟩
+      simp [unitGainQ, Fiber.s, score, Shape.weightLog, Fiber.same]; beal_num
     have hexp : expenseQ Fiber.six (17 / 5) 1 ≤ 2918 / 1000 := by
       simp [expenseQ, s, delta, e, d, k, Shape.n, budget, totalLoss]; beal_num
     have hd6 : Fiber.six.d = 6 := by simp [d, k, s, Shape.n]; norm_num
@@ -1999,14 +1980,16 @@ theorem scaled_761_fiber_clamp {a b c n U V1 V2 : ℕ}
             _ ≤ c ^ 5 * c := Nat.mul_le_mul (Nat.pow_le_pow_left hc5 5) hV2_lt_c.le
             _ = c ^ 6 := by ring
         have hr' := Real.rpow_le_rpow (by positivity) (by exact_mod_cast h2744 : (2744 : ℝ) * (V2 : ℝ) ≤ ((c ^ 6 : ℕ) : ℝ)) (by norm_num : (0 : ℝ) ≤ 1 / 3)
-        rw [Real.mul_rpow (by norm_num) (by positivity),
+        rw [Real.mul_rpow (by norm_num) hV2_posR.le,
           show (2744 : ℝ) ^ ((1 : ℝ) / 3) = 14 by
-            rw [show (2744 : ℝ) = (14 : ℝ) ^ (3 : ℕ) by norm_num, ← Real.rpow_natCast, ← Real.rpow_mul (by norm_num)]; norm_num,
-          Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul (by positivity),
+            rw [show (2744 : ℝ) = (14 : ℝ) ^ (3 : ℕ) by norm_num, ← Real.rpow_natCast, ← Real.rpow_mul (by norm_num)]; push_cast; norm_num,
+          Nat.cast_pow, ← Real.rpow_natCast, ← Real.rpow_mul hc_posR.le,
           show (6 : ℝ) * (1 / 3) = 2 by norm_num] at hr'
         simp only [pow_one]; linarith
-      have hlog := Real.log_le_log (by positivity) (show _ ≤ (15 / 14 : ℝ) * (c : ℝ) ^ (2 : ℝ) by linarith)
-      rw [Real.log_mul (by norm_num) (by positivity), Real.log_rpow (by positivity)] at hlog
+      have hUn_posR : (0 : ℝ) < ((U ^ 7 * n : ℕ) : ℝ) ^ ((1 : ℝ) / 3) :=
+        Real.rpow_pos_of_pos (by exact_mod_cast mul_pos (pow_pos hU_pos 7) hn_pos) _
+      have hlog := Real.log_le_log (add_pos hUn_posR (Real.rpow_pos_of_pos (by simpa using hV2_posR) _)) (show _ ≤ (15 / 14 : ℝ) * (c : ℝ) ^ (2 : ℝ) by linarith)
+      rw [Real.log_mul (by norm_num) (Real.rpow_pos_of_pos hc_posR _).ne', Real.log_rpow hc_posR] at hlog
       linarith
     have hfib := fiberQ_on_PrimSum gH hps hfT hvalid hsmall htop
     have htaxU : primeSum (fiberTax Fiber.six (U ^ 7 * n)) ≤ (5 / 6) * log (n : ℝ) := by
@@ -2041,8 +2024,9 @@ theorem scaled_761_fiber_clamp {a b c n U V1 V2 : ℕ}
       · simp [Nat.factorization_eq_zero_of_not_dvd hpV]
     have hlogV2 : log (V2 : ℝ) ≤ log (c : ℝ) - 5 * log (n : ℝ) := by
       have h1 : ((n ^ 5 : ℕ) : ℝ) * (V2 : ℝ) ≤ (c : ℝ) := by exact_mod_cast (hV1_eq ▸ hV_lt_c.le)
-      have h2 := Real.log_le_log (by positivity) h1
-      rw [Real.log_mul (by positivity) (by positivity), log_pow_eq] at h2
+      have hn5_posR : (0 : ℝ) < ((n ^ 5 : ℕ) : ℝ) := by exact_mod_cast pow_pos hn_pos 5
+      have h2 := Real.log_le_log (mul_pos hn5_posR hV2_posR) h1
+      rw [Real.log_mul hn5_posR.ne' hV2_posR.ne', log_pow_eq] at h2
       linarith
     rw [log_pow_eq] at hfib
     have hlogn_lt : log (n : ℝ) < log ((8 : ℕ) : ℝ) := by
@@ -2050,7 +2034,8 @@ theorem scaled_761_fiber_clamp {a b c n U V1 V2 : ℕ}
       have h8 : (2079 : ℝ) / 1000 ≤ log ((8 : ℕ) : ℝ) := by push_cast; beal_num
       nlinarith only [hfib, htaxU, htaxV, hlogV2, hexp, hlogc_cap, h15, h8]
     have : n < 8 := by
-      have : (n : ℝ) < 8 := by rwa [Real.log_lt_log_iff (by positivity) (by norm_num)] at hlogn_lt
+      push_cast at hlogn_lt
+      have : (n : ℝ) < 8 := by rwa [Real.log_lt_log_iff hn_posR (by norm_num)] at hlogn_lt
       exact_mod_cast this
     omega
 
@@ -2061,28 +2046,28 @@ theorem scaled_763_low_lam_bound {a b c n U V1 V2 : ℕ}
     (hlam : V1 ^ 2 ≤ c) :
     c ≤ 47000000 := by
   have hlogV1 : log (V1 : ℝ) ≤ (1 / 2) * log (c : ℝ) := by
-    have h1 := Real.log_le_log (by positivity) (by exact_mod_cast hlam : ((V1 ^ 2 : ℕ) : ℝ) ≤ (c : ℝ))
+    have hV1_pos : 0 < V1 := by have := hr.hV1_gt; omega
+    have h1 := Real.log_le_log (by exact_mod_cast pow_pos hV1_pos 2) (by exact_mod_cast hlam : ((V1 ^ 2 : ℕ) : ℝ) ≤ (c : ℝ))
     rw [log_pow_eq] at h1; linarith
   have hlc := scaled_hex_core hp hn hr false (q := 19/5) (rA := 27604/100000) (rJ := 13188/100000)
     (oh := 229472/100000) (α := 31594/100000) (B := 17665/1000)
-    (by norm_num) (by norm_num) (by simp only [overheadQ, delta, e, budget]; beal_num)
-    (by norm_num) (by norm_num) (fun _ => by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (by simp)
+    (by norm_num) (by norm_num) (by simp only [overheadQ, budget]; beal_num)
+    (by norm_num) (by norm_num) (fun _ => le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (by simp)
     (fun _ => by
       have h1 := scaled_lossAtOpt_le hp hn hr (by norm_num) (by norm_num)
-        (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (by norm_num : (0 : ℝ) ≤ 63188/100000) fun k hk => by
-        have : Nat.gcd 3 3 = 3 := by decide
-        rw [this]; norm_num
+        (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (by norm_num : (0 : ℝ) ≤ 63188/100000) fun k hk => by
+        simp only [Nat.reduceSub, show Nat.gcd 3 3 = 3 by decide]; norm_num
         by_cases h7 : 7 ≤ k
         · have hrk : (13188 : ℝ) / 100000 ≤ optRate (19/5) false k :=
-            le_trans (by apply le_optRate_of <;> (simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h7)
+            le_trans (le_optRate_of (by push_cast; norm_num) (by simp only [score, weightLog]; push_cast; beal_num)) (optRate_mono (by norm_num) (by norm_num) h7)
           unfold rawLoss; rw [if_neg (by omega), if_pos (by omega), max_eq_left (mul_nonpos_of_nonpos_of_nonneg (by linarith) (Nat.cast_nonneg _))]; positivity
         · interval_cases k <;> first
-            | (apply rawLoss_lt4_le (by omega) (by omega); norm_num)
+            | (apply rawLoss_lt4_le (by omega) (by omega); push_cast; norm_num)
             | (apply rawLoss_ge4_le (by omega) (by positivity) (by push_cast; norm_num); simp only [score, weightLog]; push_cast; beal_num)
       have hC0 : primeSum (lossAtC (V2 ^ 3)) = 0 := primeSum_lossAtC_pow_ge_three le_rfl
       rw [hC0, add_zero]
       linarith only [h1, hlogV1])
-    (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+    (by simp) (by norm_num) (by norm_num) (by norm_num) (by norm_num [min_le_iff])
   exact le_of_log_lt_log_succ hp.2.2.1 (lt_of_le_of_lt hlc (by push_cast; beal_num : (17665 : ℝ) / 1000 < log ((47000001 : ℕ) : ℝ)))
 
 end Jesmanowicz.HexFiberAnalytic
