@@ -1,47 +1,70 @@
 import Mathlib.Data.Nat.Factorization.Basic
 import Mathlib.Tactic
 import Jesmanowicz.DegreeSixParam
+import Jesmanowicz.DegreeSixGlobal
 import Jesmanowicz.FiberParam
+import Jesmanowicz.FiberGlobalParam
 import Jesmanowicz.Reduction
+import Jesmanowicz.Elementary
 import OAI.NumberTheory.Beal.Main
+import OAI.NumberTheory.Beal.SpectralBound.Inequality
+import OAI.NumberTheory.Beal.Cyclic.LocalEstimate
+import OAI.NumberTheory.Beal.Cyclic.Bridge
 
 /-!
-# General Jeśmanowicz Conjecture — Main Interface
+# General Jeśmanowicz Conjecture — Main Interface (Milestone 1)
 
-Declares the exact theorem `jesmanowicz_general` for ALL positive integer Pythagorean
-triples `(X, Y, W)` with `X^2 + Y^2 = W^2`, separating:
-1. the Lean-formalized `openai/math` foundation (`global_of_spectral` and `Beal.conjecture`);
-2. the explicit `ComputationalCertificates` bundle discharged outside Lean by
-   `verify_all_standalone.py` (50-digit `mpmath.iv` + char-0 exact resultants + finite scans)
-   and `check_runge_certificates.py` (independent zero-SymPy/zero-LLL checker for all 11
-   Runge certificates in `runge_certificates.json`).
+Connects the full Lean-4-formalized theoretical engine to `openai/math`:
+1. `globalHeight`: unconditional `OAI.NumberTheory.Beal.Cyclic.Global Shape.Local` instantiated
+   from `@Spectral.inequality` and `localBridge`;
+2. `DegreeSixGlobal.degreeSixQ_of_global`: arbitrary `q > 1` with Extension Lemmas A & B
+   (including full Wronskian `at_A_small` / `at_J_small` for ALL primes `p ≥ 2`);
+3. `FiberGlobalParam.fiberQ_on_PrimSum`: arbitrary `q > 1` preserving `F.minM ≤ M`;
+4. `Elementary.primitive_z_le_two`: unconditional primitive `z ∈ {1, 2}` closure;
+5. `Elementary.scaled_reduction` (**Lemma 3.1**): unconditional reduction of ALL `n ≥ 2`
+   (including `z = 1` empty and exact `gcd(K, z)` elimination of all `12` signatures);
+6. `Elementary.scaled_beal_elim`: unconditional elimination of ALL `6` Beal signatures;
+7. `Elementary.primitive_K_eq_z_add_one_bound` (**Lemma 2.2**): unconditional `c ≤ 7168`.
 
-There are NO hidden `sorry`s or custom `axiom`s anywhere in this file.
+The remaining `ComputationalCertificates` bundle isolates ONLY the cases that depend on
+numeric interval bounds, exact char-0 resultants, Runge `(C1)–(C4)` certificates, and
+finite integer scans. There are NO hidden `sorry`s, `admit`s, or custom `axiom`s anywhere.
 -/
 
 set_option autoImplicit false
 
 namespace Jesmanowicz
 
-/-- Explicit bundle of computational & extension certificates discharged by
-    `verify_all_standalone.py` and `check_runge_certificates.py`. -/
+/-- Unconditional global cyclic height inequality instantiated directly from `openai/math`. -/
+theorem globalHeight : OAI.NumberTheory.Beal.Cyclic.Global OAI.NumberTheory.Beal.Cyclic.Shape.Local :=
+  OAI.NumberTheory.Beal.Cyclic.global_of_spectral
+    @OAI.NumberTheory.Beal.Spectral.inequality
+    OAI.NumberTheory.Beal.Cyclic.localBridge
+
+/-- Shrunk bundle of computational certificates discharged by `verify_all_standalone.py`
+    and `check_runge_certificates.py`.
+
+    Already eliminated unconditionally inside Lean 4 (NOT assumed here):
+    - primitive `z = 1` and `z = 2` (`Elementary.primitive_z_le_two`);
+    - primitive `z ≥ 3 ⇒ z < max x y` (`Elementary.primitive_z_ge_three_K_gt_z`);
+    - ALL `n ≥ 2` reduction to `ScaledReduced` (`Elementary.scaled_reduction`), which already
+      rules out `z = 1` and all `12` `gcd(K, z)` signatures;
+    - ALL `6` scaled `Beal.conjecture` signatures (`Elementary.scaled_beal_elim`). -/
 structure ComputationalCertificates : Prop where
-  /-- Primitive `n = 1` closure: `z = 2` remaining cases, §53.1 (`c ≤ 7,168`),
-      Lemma 2.1 (`K = 2z - 1`), 17 char-0 exact resultants, and all `Global.hex`
-      bounds (`z ≥ 8`, uniform `z → ∞` at `q = 3.8`). -/
-  primitive_no_other_sol :
-    ∀ a b c x y z : ℕ, 0 < a → 0 < b → 0 < c →
-      a.Coprime b → a ^ 2 + b ^ 2 = c ^ 2 →
-      0 < x → 0 < y → 0 < z →
-      a ^ x + b ^ y = c ^ z → x = 2 ∧ y = 2 ∧ z = 2
-  /-- Scaled `n ≥ 2` closure after Lemma 140.1 reduction (`z ≥ 7` via `Global.hex` +
-      `Fiber.six`; `2 ≤ z ≤ 6` via 12 `gcd`, 18 `r^K`, 6 `Beal`, 8 `Hex/Fiber`,
-      and 11 Rouché–Cauchy `(C1)–(C4)` certificates). -/
-  scaled_no_other_sol :
-    ∀ a b c n x y z : ℕ, 0 < a → 0 < b → 0 < c → 2 ≤ n →
-      a.Coprime b → a ^ 2 + b ^ 2 = c ^ 2 →
-      0 < x → 0 < y → 0 < z →
-      (a * n) ^ x + (b * n) ^ y = (c * n) ^ z → x = 2 ∧ y = 2 ∧ z = 2
+  /-- Primitive `n = 1` with `z ≥ 3` and `z < max x y`:
+      §53.1 (`c ≤ 7,168`), Lemma 2.3 (`r` bounds), 17 char-0 exact resultants,
+      and `Global.hex` high-exponent bounds (`z ≥ 8`, uniform `z → ∞` at `q = 3.8`). -/
+  primitive_z_ge_three :
+    ∀ a b c x y z : ℕ, Elementary.PythPrim a b c →
+      0 < x → 0 < y → 3 ≤ z → z < max x y →
+      a ^ x + b ^ y = c ^ z → False
+  /-- Scaled `n ≥ 2` remaining reduced signatures `(K, z, s) ∉ Reduction.beal6`:
+      `18` generalized `r^K` signatures (including all `z = 2`), `8` `Hex/Fiber` signatures,
+      `11` Rouché–Cauchy `(C1)–(C4)` certificates + clamps, and `z ≥ 7` bounds. -/
+  scaled_remaining :
+    ∀ a b c n K z s U V1 V2 : ℕ, Elementary.PythPrim a b c → 2 ≤ n →
+      Elementary.ScaledReduced a b c n K z s U V1 V2 →
+      (K, z, s) ∉ Reduction.beal6 → False
 
 /-- Main theorem statement (General Jeśmanowicz Conjecture, 1956):
     For every positive integer Pythagorean triple `(X, Y, W)` with `X^2 + Y^2 = W^2`,
@@ -91,12 +114,21 @@ theorem jesmanowicz_general (certs : ComputationalCertificates)
       ring_nf at hpyth ⊢
       exact hpyth
     exact Nat.eq_of_mul_eq_mul_right (pow_pos hn_pos 2) this
+  have hprim : Elementary.PythPrim a b c := ⟨ha, hb, hc, hcop, hpyth'⟩
   rw [hX', hY', hW'] at heq
   by_cases hn1 : n = 1
   · rw [hn1] at heq
     simp only [mul_one] at heq
-    exact certs.primitive_no_other_sol a b c x y z ha hb hc hcop hpyth' hx hy hz heq
+    by_cases hz2 : z ≤ 2
+    · exact Elementary.primitive_z_le_two hprim hx hy hz hz2 heq
+    · have hz3 : 3 ≤ z := by omega
+      have hK := Elementary.primitive_z_ge_three_K_gt_z hprim hz3 heq
+      exact False.elim (certs.primitive_z_ge_three a b c x y z hprim hx hy hz3 hK heq)
   · have hn2 : 2 ≤ n := by omega
-    exact certs.scaled_no_other_sol a b c n x y z ha hb hc hn2 hcop hpyth' hx hy hz heq
+    rcases Elementary.scaled_reduction hprim hn2 hx hy hz heq with h222 | ⟨K, s, U, V1, V2, hr⟩
+    · exact h222
+    · by_cases hmem : (K, z, s) ∈ Reduction.beal6
+      · exact False.elim (Elementary.scaled_beal_elim hprim hn2 hr hmem)
+      · exact False.elim (certs.scaled_remaining a b c n K z s U V1 V2 hprim hn2 hr hmem)
 
 end Jesmanowicz
