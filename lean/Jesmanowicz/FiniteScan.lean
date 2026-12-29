@@ -1,5 +1,7 @@
 import Mathlib.Tactic
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
+import Mathlib.Analysis.Calculus.MeanValue
 import Jesmanowicz.Elementary
 import Jesmanowicz.PrimitiveElementary
 import Jesmanowicz.HexFiberAnalytic
@@ -1104,7 +1106,7 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
   have hB_eq : B1 = mu * B0 := by
     dsimp [B1, B0, mu]
     have h1 : ((r + 1 : ℕ) : ℝ) = (1 + 1 / (r : ℝ)) * (r : ℝ) := by
-      push_cast; field_simp
+      push_cast; rw [add_mul, one_mul, one_div_mul_cancel hr_posR.ne']
     rw [h1, mul_pow]; ring
   -- Claim 1: `mu * A0 < A1`
   have hA_gt : mu * A0 < A1 := by
@@ -1562,7 +1564,7 @@ private lemma checkNS0Exact_sound {K z s nLo nHi cMax U V c n V1 V2 : ℕ}
     have h2 : (g * s0) ^ K * n ^ (K - s) * 2 ^ z * r ^ K = 2 ^ z * V1 ^ s * (U ^ K * n ^ (K - z)) := by
       have hU' : U = g * r * s0 := hU
       have hKs : K - s = (z - s) + (K - z) := by omega
-      rw [hU', hV1_eq, hKs, pow_add, mul_pow, mul_pow]; ring
+      rw [hU', hV1_eq, hKs, pow_add, mul_pow, mul_pow, mul_pow]; ring
     have h3 : 2 ^ (z - s) * (g * (r * r - s0 * s0)) ^ s = 2 ^ z * V1 ^ s * V2 ^ s := by
       rw [h2V, mul_pow, hV_eq, mul_pow]
       calc 2 ^ (z - s) * (2 ^ s * (V1 ^ s * V2 ^ s))
@@ -1590,8 +1592,8 @@ private lemma checkNS0Exact_sound {K z s nLo nHi cMax U V c n V1 V2 : ℕ}
     have h3 : g ^ z * r ^ K * baseRhs < g ^ z * r ^ K * r ^ deg := by
       calc g ^ z * r ^ K * baseRhs
           = g ^ K * r ^ K * s0 ^ K * n ^ (K - z) := by
-            dsimp [baseRhs, scale]; rw [mul_pow, mul_comm n g, mul_pow]
-            have : g ^ z * g ^ (K - z) = g ^ K := by rw [← pow_add, Nat.add_sub_cancel' hKz.le]
+            dsimp [baseRhs, scale]; rw [mul_comm n g, mul_pow]
+            have : g ^ z * g ^ (K - z) = g ^ K := by rw [← pow_add, Nat.add_sub_of_le hKz.le]
             calc g ^ z * r ^ K * (g ^ (K - z) * n ^ (K - z) * s0 ^ K)
                 = (g ^ z * g ^ (K - z)) * r ^ K * s0 ^ K * n ^ (K - z) := by ring
               _ = _ := by rw [this]
@@ -1630,7 +1632,7 @@ private lemma checkNS0Exact_sound {K z s nLo nHi cMax U V c n V1 V2 : ℕ}
         _ ≤ 5 * 2 ^ z * (U ^ K * n ^ (K - z)) := h1
         _ = g ^ z * r ^ K * (5 * 2 ^ z * baseRhs) := by
             rw [hU]; dsimp [baseRhs, scale]; rw [mul_pow, mul_pow, mul_comm n g, mul_pow]
-            have : g ^ z * g ^ (K - z) = g ^ K := by rw [← pow_add, Nat.add_sub_cancel' hKz.le]
+            have : g ^ z * g ^ (K - z) = g ^ K := by rw [← pow_add, Nat.add_sub_of_le hKz.le]
             calc 5 * 2 ^ z * (g ^ K * r ^ K * s0 ^ K * n ^ (K - z))
                 = 5 * 2 ^ z * ((g ^ z * g ^ (K - z)) * r ^ K * s0 ^ K * n ^ (K - z)) := by rw [this]
               _ = _ := by ring
@@ -2054,7 +2056,7 @@ private lemma hXVal_pos_of_gt {K z s X D1 D2 : ℕ}
     rw [mul_sub, mul_sub, mul_div_cancel₀ _ h2Dz_ne]
     have hterm2 : (2 * (D : ℝ)) ^ z * (((X : ℝ) ^ 2 - (D : ℝ) ^ 2) ^ s / (2 * (D : ℝ)) ^ s) =
         (2 * (D : ℝ)) ^ (z - s) * ((X : ℝ) ^ 2 - (D : ℝ) ^ 2) ^ s := by
-      rw [h2Dz, mul_comm ((2 * (D : ℝ)) ^ (z - s)), mul_assoc, mul_div_cancel₀ _ h2Ds_ne]
+      rw [h2Dz, mul_assoc, mul_div_cancel₀ _ h2Ds_ne]
     rw [hterm2]
     ring
   have hD1R : (0 : ℝ) < (D1 : ℝ) := by exact_mod_cast hD1
@@ -2460,16 +2462,20 @@ theorem scaled_runge_11_elim {a b c n K z s U V1 V2 : ℕ}
     have hVp : 0 < V1 * V2 := mul_pos (by have := hr.hV1_gt; omega) hr.hV2_pos
     have hpyth_uv : U ^ 2 + (V1 * V2) ^ 2 = c ^ 2 := by
       rcases hr.uv_perm with ⟨rfl, h⟩ | ⟨rfl, h⟩ <;> (rw [h]; linarith [hp.2.2.2.2])
-    have hKz : K = z + (K - z) := by have := hr.hz_lt_K; omega
-    have hzs : z = (z - s) + s := by have := hr.hs_lt_z; omega
     refine ⟨by nlinarith only [hU3, hn], mul_pos hVp (by omega), mul_pos hp.2.2.1 (by omega), ?_, ?_⟩
-    · rw [mul_pow, mul_pow, mul_pow, ← add_mul, hpyth_uv]
-    · have e1 : (U * n) ^ K = n ^ z * (U ^ K * n ^ (K - z)) := by rw [mul_pow, hKz, pow_add]; ring
+    · calc (U * n) ^ 2 + (V1 * V2 * n) ^ 2
+          = (U ^ 2 + (V1 * V2) ^ 2) * n ^ 2 := by ring
+        _ = c ^ 2 * n ^ 2 := by rw [hpyth_uv]
+        _ = (c * n) ^ 2 := by ring
+    · have e1 : (U * n) ^ K = n ^ z * (U ^ K * n ^ (K - z)) := by
+        calc (U * n) ^ K = U ^ K * n ^ K := mul_pow U n K
+          _ = U ^ K * (n ^ z * n ^ (K - z)) := by rw [← pow_add, Nat.add_sub_of_le hr.hz_lt_K.le]
+          _ = n ^ z * (U ^ K * n ^ (K - z)) := by ring
       have e2 : (V1 * V2 * n) ^ s = n ^ z * V2 ^ s := by
         calc (V1 * V2 * n) ^ s = V1 ^ s * V2 ^ s * n ^ s := by rw [mul_pow, mul_pow]
           _ = n ^ (z - s) * V2 ^ s * n ^ s := by rw [hr.hV1_eq]
           _ = (n ^ (z - s) * n ^ s) * V2 ^ s := by ring
-          _ = n ^ z * V2 ^ s := by rw [← pow_add, ← hzs]
+          _ = n ^ z * V2 ^ s := by rw [← pow_add, Nat.sub_add_cancel hr.hs_lt_z.le]
       have e3 : (c * n) ^ z = n ^ z * c ^ z := by rw [mul_pow, mul_comm]
       rw [e1, e2, e3, ← mul_add, hr.heq]
   have hprimUV : PythPrim U (V1 * V2) c := by
@@ -2493,8 +2499,9 @@ theorem scaled_runge_11_elim {a b c n K z s U V1 V2 : ℕ}
   · -- (7, 6, 1): Fiber.six clamp -> n ≤ 7, log c ≤ 31.43 -> c ≤ 45e12
     have hlogX : Real.log ((U * n : ℕ) : ℝ) ≤ 269 / 10 := by
       have hUn_le : ((U * n : ℕ) : ℝ) ≤ (48 : ℝ) * (10 : ℝ) ^ (10 : ℕ) := by
-        have : U * n ≤ 48 * 10 ^ 10 := by omega
-        exact_mod_cast this
+        have hN : U * n ≤ 48 * 10 ^ 10 := by omega
+        calc ((U * n : ℕ) : ℝ) ≤ ((48 * 10 ^ 10 : ℕ) : ℝ) := by exact_mod_cast hN
+          _ = (48 : ℝ) * (10 : ℝ) ^ (10 : ℕ) := by push_cast; rfl
       have h1 : Real.log ((U * n : ℕ) : ℝ) ≤ Real.log ((48 : ℝ) * (10 : ℝ) ^ (10 : ℕ)) :=
         Real.log_le_log (by exact_mod_cast (show 0 < U * n by omega)) hUn_le
       rw [Real.log_mul (by norm_num) (by positivity), Real.log_pow] at h1
@@ -2512,7 +2519,9 @@ theorem scaled_runge_11_elim {a b c n K z s U V1 V2 : ℕ}
         lt_of_le_of_lt hlogc (h45_eq ▸ h45)
       have hc_lt : (c : ℝ) < (45 : ℝ) * (10 : ℝ) ^ (12 : ℕ) :=
         (Real.log_lt_log_iff (by exact_mod_cast hp.2.2.1) (by positivity)).mp hlt_log
-      have hc_ltN : c < 45 * 10 ^ 12 := by exact_mod_cast hc_lt
+      have hc_ltN : c < 45 * 10 ^ 12 := by
+        have hc_lt' : (c : ℝ) < ((45 * 10 ^ 12 : ℕ) : ℝ) := by push_cast; exact hc_lt
+        exact_mod_cast hc_lt'
       omega
     have hpow_lt : n ^ 5 < 2 ^ 260 := by
       calc n ^ 5 ≤ 7 ^ 5 := Nat.pow_le_pow_left hn7 5

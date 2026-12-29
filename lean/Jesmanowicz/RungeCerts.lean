@@ -355,16 +355,19 @@ private lemma scaled_to_unscaled {a b c n K z s U V1 V2 : ℕ}
   have hpyth_uv : U ^ 2 + (V1 * V2) ^ 2 = c ^ 2 := by
     rcases hr.uv_perm with ⟨rfl, h⟩ | ⟨rfl, h⟩ <;> (rw [h]; linarith [hp.2.2.2.2])
   refine ⟨by nlinarith only [hU3, hn], mul_pos hV_pos (by omega), mul_pos hp.2.2.1 (by omega), ?_, ?_⟩
-  · rw [mul_pow, mul_pow, mul_pow, ← add_mul, hpyth_uv]
-  · have hKz : K = z + (K - z) := by have := hr.hz_lt_K; omega
-    have hz_s : z = (z - s) + s := by have := hr.hs_lt_z; omega
-    have h1 : (U * n) ^ K = n ^ z * (U ^ K * n ^ (K - z)) := by
-      rw [mul_pow, hKz, pow_add]; ring
+  · calc (U * n) ^ 2 + (V1 * V2 * n) ^ 2
+        = (U ^ 2 + (V1 * V2) ^ 2) * n ^ 2 := by ring
+      _ = c ^ 2 * n ^ 2 := by rw [hpyth_uv]
+      _ = (c * n) ^ 2 := by ring
+  · have h1 : (U * n) ^ K = n ^ z * (U ^ K * n ^ (K - z)) := by
+      calc (U * n) ^ K = U ^ K * n ^ K := mul_pow U n K
+        _ = U ^ K * (n ^ z * n ^ (K - z)) := by rw [← pow_add, Nat.add_sub_of_le hr.hz_lt_K.le]
+        _ = n ^ z * (U ^ K * n ^ (K - z)) := by ring
     have h2 : (V1 * V2 * n) ^ s = n ^ z * V2 ^ s := by
       calc (V1 * V2 * n) ^ s = V1 ^ s * V2 ^ s * n ^ s := by rw [mul_pow, mul_pow]
         _ = n ^ (z - s) * V2 ^ s * n ^ s := by rw [hr.hV1_eq]
         _ = (n ^ (z - s) * n ^ s) * V2 ^ s := by ring
-        _ = n ^ z * V2 ^ s := by rw [← pow_add, ← hz_s]
+        _ = n ^ z * V2 ^ s := by rw [← pow_add, Nat.sub_add_cancel hr.hs_lt_z.le]
     have h3 : (c * n) ^ z = n ^ z * c ^ z := by rw [mul_pow, mul_comm]
     rw [h1, h2, h3, ← mul_add, hr.heq]
 
