@@ -297,8 +297,8 @@ private lemma prim_z_ge_three_elim {U V c K z s : ℕ} (hp : Elementary.PythPrim
       have hcap : c ≤ primBoxCap K z s := by
         subst hz_eq18 hs_eq1
         unfold primBoxCap FiniteScan.primBoxCap
-        rw [ite_eq_right (by norm_num), ite_eq_right (fun h => by have := h.1; omega),
-          ite_eq_right (by norm_num), ite_eq_right (by norm_num), ite_eq_left (by norm_num)]
+        rw [ite_eq_right (by decide), ite_eq_right (fun h => by have := h.1; omega),
+          ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left (by decide)]
         exact hbd
       exact FiniteScan.prim_bounded_elim hp hz3 hz18 hKz hs1 hcap heq
   have hz17 : z ≤ 17 := by omega

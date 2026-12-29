@@ -852,7 +852,7 @@ private lemma checkFloorOne_elim {a b c n z s U V1 V2 : ℕ}
   simp only [hV2_eq, hr.cop_V1_V2.gcd_eq_one] at hok
   rw [ite_eq_right (by decide)] at hok
   simp only [bne_iff_ne, ne_eq] at hok
-  exact hok rfl
+  exact hok trivial
 
 theorem scaled_floor_elim {a b c n K z s U V1 V2 : ℕ}
     (hp : PythPrim a b c) (hn : 2 ≤ n) (hr : ScaledReduced a b c n K z s U V1 V2)
@@ -911,8 +911,8 @@ theorem scaled_floor_elim {a b c n K z s U V1 V2 : ℕ}
     rcases hg with rfl | rfl
     · have hpar : (r + s0) % 2 = 0 := by
         have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by
-        have h2c' : r ^ 2 + s0 ^ 2 = 2 * c := by omega
-        omega
+          have h2c' : r ^ 2 + s0 ^ 2 = 2 * c := by omega
+          omega
         have hr2 : r ^ 2 % 2 = r % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt r (by omega : 0 < 2); interval_cases r % 2 <;> norm_num
         have hs2 : s0 ^ 2 % 2 = s0 % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt s0 (by omega : 0 < 2); interval_cases s0 % 2 <;> norm_num
         omega
@@ -981,8 +981,8 @@ theorem scaled_floor_elim {a b c n K z s U V1 V2 : ℕ}
     rcases hg with rfl | rfl
     · have hpar : (r + s0) % 2 = 0 := by
         have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by
-        have h2c' : r ^ 2 + s0 ^ 2 = 2 * c := by omega
-        omega
+          have h2c' : r ^ 2 + s0 ^ 2 = 2 * c := by omega
+          omega
         have hr2 : r ^ 2 % 2 = r % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt r (by omega : 0 < 2); interval_cases r % 2 <;> norm_num
         have hs2 : s0 ^ 2 % 2 = s0 % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt s0 (by omega : 0 < 2); interval_cases s0 % 2 <;> norm_num
         omega
@@ -2536,7 +2536,7 @@ theorem scaled_runge_11_elim {a b c n K z s U V1 V2 : ℕ}
           calc U * n ≤ 480000000000 := by omega
             _ = 48 * 10 ^ 10 := by norm_num
         calc ((U * n : ℕ) : ℝ) ≤ ((48 * 10 ^ 10 : ℕ) : ℝ) := by exact_mod_cast hN
-          _ = (48 : ℝ) * (10 : ℝ) ^ (10 : ℕ) := by push_cast; rfl
+          _ = (48 : ℝ) * (10 : ℝ) ^ (10 : ℕ) := by norm_num
       have h1 : Real.log ((U * n : ℕ) : ℝ) ≤ Real.log ((48 : ℝ) * (10 : ℝ) ^ (10 : ℕ)) :=
         Real.log_le_log (by exact_mod_cast (show 0 < U * n by omega)) hUn_le
       rw [Real.log_mul (by norm_num) (by positivity), Real.log_pow] at h1
@@ -2554,10 +2554,11 @@ theorem scaled_runge_11_elim {a b c n K z s U V1 V2 : ℕ}
         lt_of_le_of_lt hlogc (h45_eq ▸ h45)
       have hc_lt : (c : ℝ) < (45 : ℝ) * (10 : ℝ) ^ (12 : ℕ) :=
         (Real.log_lt_log_iff (by exact_mod_cast hp.2.2.1) (by positivity)).mp hlt_log
-      have hc_ltN : c < 45 * 10 ^ 12 := by
-        have hc_lt' : (c : ℝ) < ((45 * 10 ^ 12 : ℕ) : ℝ) := by push_cast; exact hc_lt
-        exact_mod_cast hc_lt'
-      norm_num at hc_ltN; omega
+      have hc_lt' : (c : ℝ) < ((45000000000000 : ℕ) : ℝ) := by
+        calc (c : ℝ) < (45 : ℝ) * (10 : ℝ) ^ (12 : ℕ) := hc_lt
+          _ = ((45000000000000 : ℕ) : ℝ) := by norm_num
+      have hc_ltN : c < 45000000000000 := by exact_mod_cast hc_lt'
+      omega
     have hpow_lt : n ^ 5 < 2 ^ 260 := by
       calc n ^ 5 ≤ 7 ^ 5 := Nat.pow_le_pow_left hn7 5
         _ < 2 ^ 260 := by norm_num
