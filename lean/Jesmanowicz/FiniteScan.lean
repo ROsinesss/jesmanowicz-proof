@@ -239,7 +239,7 @@ private lemma loopPrimS_sound_log (U V cz : ℕ) (hU : 2 ≤ U) (hV : 2 ≤ V) :
   | zero =>
     intro Vs _ hlt _ _ m k
     have h1 : Vs ≤ Vs * V ^ m := Nat.le_mul_of_pos_right Vs (pow_pos (by omega) m)
-    have h2 : 0 < U * U * U ^ k := by positivity
+    have h2 : 0 < U * U * U ^ k := mul_pos (mul_pos (by omega) (by omega)) (pow_pos (by omega) k)
     simp at hlt; omega
   | succ f ih =>
     intro Vs hVs1 hlt hcz200 hok m k
@@ -247,7 +247,7 @@ private lemma loopPrimS_sound_log (U V cz : ℕ) (hU : 2 ≤ U) (hV : 2 ≤ V) :
     by_cases hge : cz ≤ Vs
     · rw [ite_eq_left hge] at hok
       have h1 : Vs ≤ Vs * V ^ m := Nat.le_mul_of_pos_right Vs (pow_pos (by omega) m)
-      have h2 : 0 < U * U * U ^ k := by positivity
+      have h2 : 0 < U * U * U ^ k := mul_pos (mul_pos (by omega) (by omega)) (pow_pos (by omega) k)
       omega
     rw [ite_eq_right hge, Bool.and_eq_true] at hok
     cases m with
@@ -276,11 +276,12 @@ private def checkPrimTripleZ (U V c z : ℕ) : Bool :=
   let cz := c ^ z
   loopPrimS U V cz 200 V
 
+private def checkPrimTripleGo (U V c : ℕ) : ℕ → ℕ → Bool
+  | 0, _ => true
+  | fuel + 1, z => checkPrimTripleZ U V c z && checkPrimTripleGo U V c fuel (z + 1)
+
 private def checkPrimTriple (U V c : ℕ) : Bool :=
-  let rec go : ℕ → ℕ → Bool
-    | 0, _ => true
-    | fuel + 1, z => checkPrimTripleZ U V c z && go fuel (z + 1)
-  go 16 3
+  checkPrimTripleGo U V c 16 3
 
 private lemma checkPrimTriple_sound {U V c z K s : ℕ}
     (hU : 2 ≤ U) (hV : 2 ≤ V) (hc : c ≤ 7168)
@@ -291,14 +292,14 @@ private lemma checkPrimTriple_sound {U V c z K s : ℕ}
     calc c ^ z ≤ 7168 ^ z := Nat.pow_le_pow_left hc z
       _ ≤ 7168 ^ 18 := Nat.pow_le_pow_right (by norm_num) hz18
       _ < 2 ^ 200 := by norm_num
-  have hgo : ∀ fuel z0 : ℕ, checkPrimTriple.go U V c fuel z0 = true →
+  have hgo : ∀ fuel z0 : ℕ, checkPrimTripleGo U V c fuel z0 = true →
       ∀ z' : ℕ, z0 ≤ z' → z' < z0 + fuel → checkPrimTripleZ U V c z' = true := by
     intro fuel
     induction fuel with
     | zero => intro z0 _ z' h1 h2; omega
     | succ f ih =>
       intro z0 h z' h1 h2
-      unfold checkPrimTriple.go at h
+      unfold checkPrimTripleGo at h
       rw [Bool.and_eq_true] at h
       by_cases heq : z' = z0
       · subst heq; exact h.1
@@ -500,19 +501,21 @@ private lemma checkScaledDivs_sound {U V c z s V1 : ℕ}
     rw [← hdiv]
     exact (hstep 62 1 (by omega) hok V2 hV2_pos hsq hmod).2
 
+private def checkScaledTripleGoS (U V c z : ℕ) : ℕ → ℕ → Bool
+  | 0, _ => true
+  | fuel + 1, s =>
+    if z ≤ s then true
+    else checkScaledDivs U V c z s 62 1 && checkScaledTripleGoS U V c z fuel (s + 1)
+
 private def checkScaledTripleZ (U V c z : ℕ) : Bool :=
-  let rec goS : ℕ → ℕ → Bool
-    | 0, _ => true
-    | fuel + 1, s =>
-      if z ≤ s then true
-      else checkScaledDivs U V c z s 62 1 && goS fuel (s + 1)
-  goS (z - 1) 1
+  checkScaledTripleGoS U V c z (z - 1) 1
+
+private def checkScaledTripleGoZ (U V c : ℕ) : ℕ → ℕ → Bool
+  | 0, _ => true
+  | fuel + 1, z => checkScaledTripleZ U V c z && checkScaledTripleGoZ U V c fuel (z + 1)
 
 private def checkScaledTriple (U V c : ℕ) : Bool :=
-  let rec goZ : ℕ → ℕ → Bool
-    | 0, _ => true
-    | fuel + 1, z => checkScaledTripleZ U V c z && goZ fuel (z + 1)
-  goZ 13 5
+  checkScaledTripleGoZ U V c 13 5
 
 private def checkScaledS0Loop (cMax r : ℕ) : ℕ → ℕ → Bool
   | 0, _ => true
@@ -557,27 +560,27 @@ private lemma checkScaledTriple_sound {a b c n K z s U V1 V2 : ℕ}
   have hU3 : 3 ≤ U := by rcases hr.uv_perm with ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> assumption
   have hV_lt_c : V1 * V2 < c := by rcases hr.uv_perm with ⟨_, h⟩ | ⟨_, h⟩ <;> rw [h] <;> assumption
   have hV_pos : 0 < V1 * V2 := mul_pos (by have := hr.hV1_gt; omega) hr.hV2_pos
-  have hgoZ : ∀ fuel z0 : ℕ, checkScaledTriple.goZ U (V1 * V2) c fuel z0 = true →
+  have hgoZ : ∀ fuel z0 : ℕ, checkScaledTripleGoZ U (V1 * V2) c fuel z0 = true →
       ∀ z' : ℕ, z0 ≤ z' → z' < z0 + fuel → checkScaledTripleZ U (V1 * V2) c z' = true := by
     intro fuel
     induction fuel with
     | zero => intro z0 _ z' h1 h2; omega
     | succ f ih =>
       intro z0 h z' h1 h2
-      unfold checkScaledTriple.goZ at h
+      unfold checkScaledTripleGoZ at h
       rw [Bool.and_eq_true] at h
       by_cases heq : z' = z0
       · subst heq; exact h.1
       · exact ih (z0 + 1) h.2 z' (by omega) (by omega)
   have htz := hgoZ 13 5 hok z hz5 (by omega)
-  have hgoS : ∀ fuel s0 : ℕ, checkScaledTripleZ.goS U (V1 * V2) c z fuel s0 = true →
+  have hgoS : ∀ fuel s0 : ℕ, checkScaledTripleGoS U (V1 * V2) c z fuel s0 = true →
       ∀ s' : ℕ, s0 ≤ s' → s' < z → s' < s0 + fuel → checkScaledDivs U (V1 * V2) c z s' 62 1 = true := by
     intro fuel
     induction fuel with
     | zero => intro s0 _ s' h1 _ h2; omega
     | succ f ih =>
       intro s0 h s' h1 hlt h2
-      unfold checkScaledTripleZ.goS at h
+      unfold checkScaledTripleGoS at h
       have hnot : ¬ (z ≤ s0) := by omega
       rw [ite_eq_right hnot, Bool.and_eq_true] at h
       by_cases heq : s' = s0
@@ -593,7 +596,8 @@ private lemma checkScaledTriple_sound {a b c n K z s U V1 V2 : ℕ}
     exact ⟨by have := hr.hV1_gt; omega, hmod⟩
   dsimp only at hone
   rw [ite_eq_right (by rw [hcond1]; decide)] at hone
-  simp only [hdiv_v, hr.cop_V1_V2.gcd_eq_one, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte] at hone
+  simp only [hdiv_v, hr.cop_V1_V2.gcd_eq_one] at hone
+  rw [ite_eq_right (by decide)] at hone
   have hV1s_lt : V1 ^ s < 2 ^ 260 := by
     calc V1 ^ s ≤ 3750 ^ s := Nat.pow_le_pow_left (by
           have := Nat.le_mul_of_pos_right V1 hr.hV2_pos; omega) s
@@ -838,8 +842,9 @@ private lemma checkFloorOne_elim {a b c n z s U V1 V2 : ℕ}
     exact ⟨hr.hV1_eq, Nat.mod_eq_zero_of_dvd ⟨V2, rfl⟩⟩
   rw [ite_eq_right (by rw [hcond2]; decide)] at hok
   have hV2_eq : (V1 * V2) / V1 = V2 := Nat.mul_div_cancel_left V2 (by have := hr.hV1_gt; omega)
-  simp only [hV2_eq, hr.cop_V1_V2.gcd_eq_one, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte,
-    bne_iff_ne, ne_eq] at hok
+  simp only [hV2_eq, hr.cop_V1_V2.gcd_eq_one] at hok
+  rw [ite_eq_right (by decide)] at hok
+  simp only [bne_iff_ne, ne_eq] at hok
   exact hok rfl
 
 theorem scaled_floor_elim {a b c n K z s U V1 V2 : ℕ}
@@ -939,7 +944,11 @@ theorem scaled_floor_elim {a b c n K z s U V1 V2 : ℕ}
         have hU7_gt : c ^ 4 < U ^ 7 := by
           have : 5 * U ^ 7 * (4 * n) < 5 * U ^ 7 * c ^ 2 :=
             Nat.mul_lt_mul_of_pos_left h4n (mul_pos (by norm_num) (pow_pos (by omega) 7))
-          have : 16 * c ^ 6 < 5 * U ^ 7 * c ^ 2 := lt_of_le_of_lt (by linarith only [h4c]) this
+          have h16 : 16 * c ^ 6 ≤ 5 * U ^ 7 * (4 * n) := by
+            calc 16 * c ^ 6 = 4 * (4 * c ^ 6) := by ring
+              _ ≤ 4 * (5 * (U ^ 7 * n)) := Nat.mul_le_mul_left 4 h4c
+              _ = 5 * U ^ 7 * (4 * n) := by ring
+          have : 16 * c ^ 6 < 5 * U ^ 7 * c ^ 2 := lt_of_le_of_lt h16 this
           have : 16 * c ^ 4 < 5 * U ^ 7 := by
             have h1 : c ^ 2 * (16 * c ^ 4) < c ^ 2 * (5 * U ^ 7) := by
               have e1 : c ^ 2 * (16 * c ^ 4) = 16 * c ^ 6 := by ring
@@ -991,7 +1000,12 @@ private lemma one_add_mul_le_pow_nn {x : ℝ} (hx : 0 ≤ x) :
       rw [pow_succ']
       exact mul_le_mul_of_nonneg_left ih (by linarith)
     push_cast
-    nlinarith only [hmul, sq_nonneg x, Nat.cast_nonneg k]
+    calc 1 + ((k : ℝ) + 1) * x
+        ≤ 1 + ((k : ℝ) + 1) * x + (k : ℝ) * x ^ 2 := by
+          have : (0 : ℝ) ≤ (k : ℝ) * x ^ 2 := mul_nonneg (Nat.cast_nonneg k) (sq_nonneg x)
+          linarith
+      _ = (1 + x) * (1 + (k : ℝ) * x) := by ring
+      _ ≤ (1 + x) ^ (k + 1) := hmul
 
 /-- Pure 3-line Bernoulli-type upper bound: for `0 ≤ x` and `k * x ≤ 1`,
     `(1 + x)^k ≤ 1 + k * x + k^2 * x^2`. -/
@@ -1007,11 +1021,15 @@ private lemma one_add_pow_le_quad {x : ℝ} (hx : 0 ≤ x) :
       rw [pow_succ']
       exact mul_le_mul_of_nonneg_left ih (by linarith)
     have hkx3 : (k : ℝ) ^ 2 * x ^ 3 ≤ (k : ℝ) * x ^ 2 := by
-      have : (k : ℝ) * x ^ 2 * ((k : ℝ) * x) ≤ (k : ℝ) * x ^ 2 * 1 :=
-        mul_le_mul_of_nonneg_left hk' (by positivity)
-      linarith
+      calc (k : ℝ) ^ 2 * x ^ 3 = (k : ℝ) * x ^ 2 * ((k : ℝ) * x) := by ring
+        _ ≤ (k : ℝ) * x ^ 2 * 1 := mul_le_mul_of_nonneg_left hk' (by positivity)
+        _ = (k : ℝ) * x ^ 2 := mul_one _
     push_cast at hk ⊢
-    nlinarith only [hmul, hkx3, sq_nonneg x]
+    calc (1 + x) ^ (k + 1)
+        ≤ (1 + x) * (1 + (k : ℝ) * x + (k : ℝ) ^ 2 * x ^ 2) := hmul
+      _ = 1 + ((k : ℝ) + 1) * x + ((k : ℝ) + 1) ^ 2 * x ^ 2 -
+            ((k : ℝ) * x ^ 2 - (k : ℝ) ^ 2 * x ^ 3) - x ^ 2 := by ring
+      _ ≤ 1 + ((k : ℝ) + 1) * x + ((k : ℝ) + 1) ^ 2 * x ^ 2 := by linarith [hkx3, sq_nonneg x]
 
 /-- Exact cleared-denominator function `f(r)` for `(g, n, s0)`. -/
 private def fNS0 (K z s n g V1s s0 r : ℕ) : ℤ :=
@@ -1034,6 +1052,13 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
   have hK1 : 1 ≤ K := by omega
   have hr_pos : 0 < r := by omega
   have hr_posR : (0 : ℝ) < (r : ℝ) := by exact_mod_cast hr_pos
+  have hK_posR : (0 : ℝ) < (K : ℝ) := by exact_mod_cast hK1
+  have hs_posR : (0 : ℝ) < (s : ℝ) := by exact_mod_cast hs1
+  have hn_posR : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hn
+  have hg_posR : (0 : ℝ) < (g : ℝ) := by exact_mod_cast hg
+  have hV1s_posR : (0 : ℝ) < (V1s : ℝ) := by exact_mod_cast hV1s
+  have hs0_posR : (0 : ℝ) < (s0 : ℝ) := by exact_mod_cast hs0
+  have hbb_posR : (0 : ℝ) < (bb : ℝ) := by exact_mod_cast (mul_pos hs0 hs0)
   have hbb_le : 2 * bb ≤ r * r := by
     have : 2 * bb ≤ 4 * K * bb := by nlinarith only [hK1]
     exact this.trans hr_sq
@@ -1047,12 +1072,12 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
     rw [hsub_eq]
     have : 2 * (bb : ℝ) ≤ (r : ℝ) ^ 2 := by
       have : (2 * bb : ℝ) ≤ (r * r : ℝ) := by exact_mod_cast hbb_le
-      push_cast at this; linarith
+      push_cast at this; rw [← sq] at this; linarith
     linarith
   let A0 : ℝ := (V1s : ℝ) * ((g : ℝ) * ((r : ℝ) ^ 2 + (bb : ℝ))) ^ z
   let A1 : ℝ := (V1s : ℝ) * ((g : ℝ) * (((r + 1 : ℕ) : ℝ) ^ 2 + (bb : ℝ))) ^ z
-  let B0 : ℝ := ((g * s0 : ℕ) : ℝ) ^ K * (n : ℝ) ^ (K - s) * (2 : ℝ) ^ z * (r : ℝ) ^ K
-  let B1 : ℝ := ((g * s0 : ℕ) : ℝ) ^ K * (n : ℝ) ^ (K - s) * (2 : ℝ) ^ z * ((r + 1 : ℕ) : ℝ) ^ K
+  let B0 : ℝ := (g : ℝ) ^ K * (s0 : ℝ) ^ K * (n : ℝ) ^ (K - s) * (2 : ℝ) ^ z * (r : ℝ) ^ K
+  let B1 : ℝ := (g : ℝ) ^ K * (s0 : ℝ) ^ K * (n : ℝ) ^ (K - s) * (2 : ℝ) ^ z * ((r + 1 : ℕ) : ℝ) ^ K
   let C0 : ℝ := (2 : ℝ) ^ (z - s) * ((g : ℝ) * ((r : ℝ) ^ 2 - (bb : ℝ))) ^ s
   let C1 : ℝ := (2 : ℝ) ^ (z - s) * ((g : ℝ) * (((r + 1 : ℕ) : ℝ) ^ 2 - (bb : ℝ))) ^ s
   have hA0_pos : 0 < A0 := by dsimp [A0]; positivity
@@ -1062,9 +1087,18 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
   have hfR : B0 + C0 ≤ A0 := by
     have hR : (0 : ℝ) ≤ (fNS0 K z s n g V1s s0 r : ℝ) := by exact_mod_cast hf
     unfold fNS0 at hR
-    push_cast at hR
-    rw [hsub_eq] at hR
-    dsimp [A0, B0, C0]; linarith
+    have hA0_eq : ((V1s * (g * (r * r + s0 * s0)) ^ z : ℕ) : ℝ) = A0 := by
+      dsimp [A0, bb]; push_cast; ring
+    have hB0_eq : (((g * s0) ^ K * n ^ (K - s) * 2 ^ z * r ^ K : ℕ) : ℝ) = B0 := by
+      dsimp [B0]; push_cast; ring
+    have hC0_eq : ((2 ^ (z - s) * (g * (r * r - s0 * s0)) ^ s : ℕ) : ℝ) = C0 := by
+      dsimp [C0]
+      rw [Nat.cast_mul, Nat.cast_pow, Nat.cast_pow, Nat.cast_mul]
+      change (2 : ℝ) ^ (z - s) * ((g : ℝ) * ((r * r - bb : ℕ) : ℝ)) ^ s = _
+      rw [hsub_eq]; push_cast; ring
+    rw [Int.cast_sub, Int.cast_sub, Int.cast_natCast, Int.cast_natCast, Int.cast_natCast,
+      hA0_eq, hB0_eq, hC0_eq] at hR
+    linarith
   let mu : ℝ := (1 + 1 / (r : ℝ)) ^ K
   have hmu_pos : 0 < mu := by dsimp [mu]; positivity
   have hB_eq : B1 = mu * B0 := by
@@ -1089,26 +1123,27 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
       have hden_pos : (0 : ℝ) < (r : ℝ) ^ 2 + (bb : ℝ) := by positivity
       have h1 : ((2 * z - K : ℕ) : ℝ) * (r : ℝ) ^ 3 >
           (K : ℝ) ^ 2 * (r : ℝ) ^ 2 + (K : ℝ) * (bb : ℝ) * (r : ℝ) + (K : ℝ) ^ 2 * (bb : ℝ) := by
-        have hr_bigR : (2 * K * K + 2 * s + 72 * s * s + 2 : ℝ) ≤ (r : ℝ) := by exact_mod_cast hr_big
-        have hr_sqR : (4 * K * bb : ℝ) ≤ (r : ℝ) ^ 2 := by
-          have : (4 * K * bb : ℝ) ≤ (r * r : ℝ) := by exact_mod_cast hr_sq
-          push_cast at this; linarith
+        have hr_sqR : 4 * (K : ℝ) * (bb : ℝ) ≤ (r : ℝ) ^ 2 := by
+          have h : ((4 * K * bb : ℕ) : ℝ) ≤ ((r * r : ℕ) : ℝ) := by exact_mod_cast hr_sq
+          push_cast at h; rw [← sq] at h; exact h
         have hdz : (1 : ℝ) ≤ ((2 * z - K : ℕ) : ℝ) := by exact_mod_cast (show 1 ≤ 2 * z - K by omega)
         have hK_le_rR : (K : ℝ) ≤ (r : ℝ) := by
           have : K ≤ r := by nlinarith only [hK1, hr_big]
           exact_mod_cast this
         have hterm1 : (K : ℝ) ^ 2 * (r : ℝ) ^ 2 < (1 / 2 : ℝ) * (r : ℝ) ^ 3 := by
           have h2K2 : 2 * (K : ℝ) ^ 2 < (r : ℝ) := by
-            have : 2 * K * K < r := by omega
-            have h : ((2 * K * K : ℕ) : ℝ) < (r : ℝ) := by exact_mod_cast this
-            push_cast at h; linarith
-          nlinarith only [h2K2, sq_pos_of_pos hr_posR]
+            have h : ((2 * K * K : ℕ) : ℝ) < (r : ℝ) := by exact_mod_cast (show 2 * K * K < r by omega)
+            push_cast at h
+            linarith [show (2 : ℝ) * (K : ℝ) * (K : ℝ) = 2 * (K : ℝ) ^ 2 by ring]
+          have hmul := mul_lt_mul_of_pos_right h2K2 (sq_pos_of_pos hr_posR)
+          linarith [show (r : ℝ) * (r : ℝ) ^ 2 = (r : ℝ) ^ 3 by ring]
         have hterm2 : (K : ℝ) * (bb : ℝ) * (r : ℝ) ≤ (1 / 4 : ℝ) * (r : ℝ) ^ 3 := by
-          nlinarith only [hr_sqR, hr_posR]
+          have hmul := mul_le_mul_of_nonneg_right hr_sqR hr_posR.le
+          linarith [show (r : ℝ) ^ 2 * (r : ℝ) = (r : ℝ) ^ 3 by ring]
         have hterm3 : (K : ℝ) ^ 2 * (bb : ℝ) ≤ (1 / 4 : ℝ) * (r : ℝ) ^ 3 := by
-          have : (K : ℝ) * (bb : ℝ) * (K : ℝ) ≤ (K : ℝ) * (bb : ℝ) * (r : ℝ) :=
-            mul_le_mul_of_nonneg_left hK_le_rR (by positivity)
-          linarith
+          calc (K : ℝ) ^ 2 * (bb : ℝ) = (K : ℝ) * (bb : ℝ) * (K : ℝ) := by ring
+            _ ≤ (K : ℝ) * (bb : ℝ) * (r : ℝ) := mul_le_mul_of_nonneg_left hK_le_rR (by positivity)
+            _ ≤ (1 / 4 : ℝ) * (r : ℝ) ^ 3 := hterm2
         have hdz_r : (r : ℝ) ^ 3 ≤ ((2 * z - K : ℕ) : ℝ) * (r : ℝ) ^ 3 :=
           le_mul_of_one_le_left (by positivity) hdz
         linarith
@@ -1120,7 +1155,8 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
         have hnum : 0 < (2 * (z : ℝ) - (K : ℝ)) * (r : ℝ) ^ 3 -
             (K : ℝ) ^ 2 * (r : ℝ) ^ 2 - (K : ℝ) * (bb : ℝ) * (r : ℝ) - (K : ℝ) ^ 2 * (bb : ℝ) +
             (z : ℝ) * (r : ℝ) ^ 2 := by
-          nlinarith only [h1, sq_pos_of_pos hr_posR, Nat.cast_nonneg z]
+          have hzr : (0 : ℝ) ≤ (z : ℝ) * (r : ℝ) ^ 2 := by positivity
+          linarith
         have heq : (z : ℝ) * ((2 * (r : ℝ) + 1) / ((r : ℝ) ^ 2 + (bb : ℝ))) -
             ((K : ℝ) / (r : ℝ) + (K : ℝ) ^ 2 / (r : ℝ) ^ 2) =
             ((2 * (z : ℝ) - (K : ℝ)) * (r : ℝ) ^ 3 -
@@ -1165,14 +1201,14 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
     have hcmp : 1 + (s : ℝ) * u + (s : ℝ) ^ 2 * u ^ 2 < 1 + (K : ℝ) / (r : ℝ) := by
       have hs2u2 : (s : ℝ) ^ 2 * u ^ 2 ≤ 36 * (s : ℝ) ^ 2 / (r : ℝ) ^ 2 := by
         have hu2 : u ^ 2 ≤ (6 / (r : ℝ)) ^ 2 := pow_le_pow_left₀ hu_nn hu_le 2
-        calc (s : ℝ) ^ 2 * u ^ 2 ≤ (s : ℝ) ^ 2 * (6 / (r : ℝ)) ^ 2 := by gcongr
+        calc (s : ℝ) ^ 2 * u ^ 2 ≤ (s : ℝ) ^ 2 * (6 / (r : ℝ)) ^ 2 :=
+              mul_le_mul_of_nonneg_left hu2 (sq_nonneg _)
           _ = 36 * (s : ℝ) ^ 2 / (r : ℝ) ^ 2 := by ring
       have hcore : (s : ℝ) * (2 * (r : ℝ) + 1) / ((r : ℝ) ^ 2 - (bb : ℝ)) +
           36 * (s : ℝ) ^ 2 / (r : ℝ) ^ 2 < (K : ℝ) / (r : ℝ) := by
-        have hr_bigR : (2 * K * K + 2 * s + 72 * s * s + 2 : ℝ) ≤ (r : ℝ) := by exact_mod_cast hr_big
-        have hr_sqR : (4 * K * bb : ℝ) ≤ (r : ℝ) ^ 2 := by
-          have : (4 * K * bb : ℝ) ≤ (r * r : ℝ) := by exact_mod_cast hr_sq
-          push_cast at this; linarith
+        have hr_sqR : 4 * (K : ℝ) * (bb : ℝ) ≤ (r : ℝ) ^ 2 := by
+          have h : ((4 * K * bb : ℕ) : ℝ) ≤ ((r * r : ℕ) : ℝ) := by exact_mod_cast hr_sq
+          push_cast at h; rw [← sq] at h; exact h
         have hK2s : (1 : ℝ) ≤ (K : ℝ) - 2 * (s : ℝ) := by
           have : 1 ≤ K - 2 * s := by omega
           have h1 : (1 : ℝ) ≤ ((K - 2 * s : ℕ) : ℝ) := by exact_mod_cast this
@@ -1183,19 +1219,25 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
           have h1 : (r : ℝ) ^ 2 ≤ ((K : ℝ) - 2 * (s : ℝ)) * (r : ℝ) ^ 2 :=
             le_mul_of_one_le_left (sq_nonneg _) hK2s
           have h2 : (K : ℝ) * (bb : ℝ) < (1 / 2 : ℝ) * (r : ℝ) ^ 2 := by
-            nlinarith only [hr_sqR, show (0 : ℝ) < (K : ℝ) * (bb : ℝ) by positivity]
+            have hKbb_pos : (0 : ℝ) < (K : ℝ) * (bb : ℝ) := mul_pos hK_posR hbb_posR
+            linarith
           have h3 : ((s : ℝ) + 36 * (s : ℝ) ^ 2) * (r : ℝ) < (1 / 2 : ℝ) * (r : ℝ) ^ 2 := by
             have hs36 : 2 * ((s : ℝ) + 36 * (s : ℝ) ^ 2) < (r : ℝ) := by
-              have : 2 * (s + 36 * s * s) < r := by omega
-              have h : ((2 * (s + 36 * s * s) : ℕ) : ℝ) < (r : ℝ) := by exact_mod_cast this
-              push_cast at h; linarith
-            nlinarith only [hs36, hr_posR]
+              have hltN : 2 * (s + 36 * s * s) < r := by
+                have heq : 2 * (s + 36 * s * s) = 2 * s + 72 * s * s := by ring
+                omega
+              have h : ((2 * (s + 36 * s * s) : ℕ) : ℝ) < (r : ℝ) := by exact_mod_cast hltN
+              push_cast at h
+              linarith [show (s : ℝ) * (s : ℝ) = (s : ℝ) ^ 2 by ring]
+            have hmul := mul_lt_mul_of_pos_right hs36 hr_posR
+            linarith [show (r : ℝ) * (r : ℝ) = (r : ℝ) ^ 2 by ring]
           linarith
         have hnum_pos : 0 < (K : ℝ) * (r : ℝ) * ((r : ℝ) ^ 2 - (bb : ℝ)) -
             (s : ℝ) * (2 * (r : ℝ) + 1) * (r : ℝ) ^ 2 -
             36 * (s : ℝ) ^ 2 * ((r : ℝ) ^ 2 - (bb : ℝ)) := by
-          have hbb_nn : (0 : ℝ) ≤ (bb : ℝ) := by positivity
-          nlinarith only [hmain, hbb_nn, hr_posR, show (0 : ℝ) ≤ 36 * (s : ℝ) ^ 2 * (bb : ℝ) by positivity]
+          have hmul_r := mul_lt_mul_of_pos_right hmain hr_posR
+          have h36 : (0 : ℝ) ≤ 36 * (s : ℝ) ^ 2 * (bb : ℝ) := by positivity
+          linarith
         have heq : (K : ℝ) / (r : ℝ) -
             ((s : ℝ) * (2 * (r : ℝ) + 1) / ((r : ℝ) ^ 2 - (bb : ℝ)) +
               36 * (s : ℝ) ^ 2 / (r : ℝ) ^ 2) =
@@ -1204,7 +1246,7 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
               36 * (s : ℝ) ^ 2 * ((r : ℝ) ^ 2 - (bb : ℝ))) /
             ((r : ℝ) ^ 2 * ((r : ℝ) ^ 2 - (bb : ℝ))) := by
           field_simp; ring
-        have := div_pos hnum_pos (by positivity : (0 : ℝ) < (r : ℝ) ^ 2 * ((r : ℝ) ^ 2 - (bb : ℝ)))
+        have := div_pos hnum_pos (mul_pos (sq_pos_of_pos hr_posR) hden_pos)
         linarith
       dsimp [u] at hs2u2 ⊢
       linarith
@@ -1229,9 +1271,17 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
     rw [this]; push_cast; ring
   have hcast : (0 : ℝ) < (fNS0 K z s n g V1s s0 (r + 1) : ℝ) := by
     unfold fNS0
-    push_cast
-    rw [hsub1_eq]
-    dsimp [A1, B1, C1] at hfinalR
+    have hA1_eq : ((V1s * (g * ((r + 1) * (r + 1) + s0 * s0)) ^ z : ℕ) : ℝ) = A1 := by
+      dsimp [A1, bb]; push_cast; ring
+    have hB1_eq : (((g * s0) ^ K * n ^ (K - s) * 2 ^ z * (r + 1) ^ K : ℕ) : ℝ) = B1 := by
+      dsimp [B1]; push_cast; ring
+    have hC1_eq : ((2 ^ (z - s) * (g * ((r + 1) * (r + 1) - s0 * s0)) ^ s : ℕ) : ℝ) = C1 := by
+      dsimp [C1]
+      rw [Nat.cast_mul, Nat.cast_pow, Nat.cast_pow, Nat.cast_mul]
+      change (2 : ℝ) ^ (z - s) * ((g : ℝ) * (((r + 1) * (r + 1) - bb : ℕ) : ℝ)) ^ s = _
+      rw [hsub1_eq]; push_cast; ring
+    rw [Int.cast_sub, Int.cast_sub, Int.cast_natCast, Int.cast_natCast, Int.cast_natCast,
+      hA1_eq, hB1_eq, hC1_eq]
     linarith
   exact_mod_cast hcast
 
@@ -1412,7 +1462,8 @@ private lemma checkNS0S0_sound {K z s n g V1s R scale B s0 r : ℕ}
         have hsqrt_le : 2 * Nat.sqrt (K * (s0 * s0)) + 2 ≤ start := by
           calc 2 * Nat.sqrt (K * (s0 * s0)) + 2 ≤ 2 * Nat.sqrt (K * (s0 * s0)) + 2 * K + 2 := by omega
             _ ≤ start := le_max_right _ _
-        have hlt_sq : K * (s0 * s0) < (Nat.sqrt (K * (s0 * s0)) + 1) ^ 2 := Nat.lt_succ_sqrt' _
+        have hlt_sq : K * (s0 * s0) < (Nat.sqrt (K * (s0 * s0)) + 1) ^ 2 := by
+          simpa [sq] using Nat.lt_succ_sqrt (K * (s0 * s0))
         have h1 : 4 * (K * (s0 * s0)) < 4 * (Nat.sqrt (K * (s0 * s0)) + 1) ^ 2 := by omega
         have h2 : 4 * (Nat.sqrt (K * (s0 * s0)) + 1) ^ 2 = (2 * Nat.sqrt (K * (s0 * s0)) + 2) ^ 2 := by ring
         have h3 : (2 * Nat.sqrt (K * (s0 * s0)) + 2) ^ 2 ≤ start * start := by
@@ -1529,11 +1580,11 @@ private lemma checkNS0Exact_sound {K z s nLo nHi cMax U V c n V1 V2 : ℕ}
   have hr_le_R : r ≤ R := by
     have hsq : r ^ 2 ≤ 2 * cMax / g := by
       have : g * r ^ 2 ≤ 2 * cMax := by linarith only [hadd, hVc, hc_le]
-      exact (Nat.le_div_iff_mul_le hg_pos).mpr (by linarith)
-    exact (Nat.le_sqrt.mpr (by rwa [← sq])).trans (Nat.le_succ _)
+      exact (Nat.le_div_iff_mul_le hg_pos).mpr (by rwa [mul_comm])
+    exact (Nat.le_sqrt.mpr (by simpa [sq] using hsq)).trans (Nat.le_succ _)
   have hbase_lt_r : baseRhs < r ^ deg := by
     have h1 : U ^ K * n ^ (K - z) < c ^ z := by have := pow_pos hV2_pos s; omega
-    have hc_lt : c < g * r ^ 2 := by linarith only [hadd, hVc]
+    have hc_lt : c < g * r ^ 2 := by linarith only [hadd, hp.2.1]
     have h2 : (g * r * s0) ^ K * n ^ (K - z) < (g * r ^ 2) ^ z :=
       lt_of_lt_of_le (hU ▸ h1) (Nat.pow_le_pow_left hc_lt.le z)
     have h3 : g ^ z * r ^ K * baseRhs < g ^ z * r ^ K * r ^ deg := by
@@ -1596,13 +1647,13 @@ private lemma checkNS0Exact_sound {K z s nLo nHi cMax U V c n V1 V2 : ℕ}
   have hr_hi2 : r ≤ floorRoot (5 * 2 ^ z * baseRhs / 4) deg + 1 := by
     have hle_div : r ^ deg ≤ 5 * 2 ^ z * baseRhs / 4 :=
       (Nat.le_div_iff_mul_le (by norm_num)).mpr (by linarith only [h4r_le])
-    exact (le_floorRoot_of_le_pow (by omega) h5base_lt260 hle_div).trans (Nat.le_succ _)
+    exact (floorRoot_le_of_pow_le (by omega) h5base_lt260 hle_div).trans (Nat.le_succ _)
   have hs0B : s0 ≤ floorRoot (R ^ deg / scale) K := by
     have hscale_pos : 0 < scale := pow_pos (mul_pos (by omega) hg_pos) _
     have hpow_le : s0 ^ K ≤ R ^ deg / scale :=
       (Nat.le_div_iff_mul_le hscale_pos).mpr (by
         have := hbase_lt_r.le.trans (Nat.pow_le_pow_left hr_le_R deg)
-        dsimp [baseRhs] at this; linarith)
+        dsimp [baseRhs] at this; rwa [mul_comm])
     have hdiv_lt : R ^ deg / scale < 2 ^ 260 :=
       (Nat.div_le_self _ _).trans_lt ((Nat.pow_le_pow_left (by
         have := (Nat.sqrt_le_self (2 * cMax / g)).trans (Nat.div_le_self _ _)
@@ -1746,8 +1797,9 @@ private lemma check763HighR_sound (g R : ℕ) :
               simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, bne_eq_false_iff_eq]
               exact ⟨by omega, hmod⟩
             rw [ite_eq_right (by rw [hc1']; decide)] at hs_ok
-            simp only [hcopv.gcd_eq_one, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte,
-              bne_iff_ne, ne_eq] at hs_ok
+            simp only [hcopv.gcd_eq_one] at hs_ok
+            rw [ite_eq_right (by decide)] at hs_ok
+            simp only [bne_iff_ne, ne_eq] at hs_ok
             exact hs_ok
           · exact ihs (sa + 1) (by omega) hs.2 (by omega) h2'
       exact hs_step B 1 (by omega) hr_ok hs01 hs0B
@@ -1833,7 +1885,7 @@ private lemma scaled_763_high_elim {a b c n U V1 V2 : ℕ}
     have h3 : c * U ^ 14 < c * c ^ 11 := by rwa [show c * c ^ 11 = c ^ 12 by ring]
     exact lt_of_mul_lt_mul_left h3 (Nat.zero_le _)
   have hs0_bd : s0 ^ 14 ≤ r ^ 8 / g ^ 3 := by
-    have hc_lt : c < g * r ^ 2 := by linarith only [hadd, hVc]
+    have hc_lt : c < g * r ^ 2 := by linarith only [hadd, hprimUV.2.1]
     have h1 : (g * r * s0) ^ 14 < (g * r ^ 2) ^ 11 :=
       lt_of_lt_of_le (hU ▸ hU14_lt) (Nat.pow_le_pow_left hc_lt.le 11)
     have h2 : g ^ 11 * r ^ 14 * (g ^ 3 * s0 ^ 14) < g ^ 11 * r ^ 14 * r ^ 8 := by
@@ -1841,7 +1893,7 @@ private lemma scaled_763_high_elim {a b c n U V1 V2 : ℕ}
         _ < (g * r ^ 2) ^ 11 := h1
         _ = g ^ 11 * r ^ 14 * r ^ 8 := by ring
     have h3 : g ^ 3 * s0 ^ 14 < r ^ 8 := lt_of_mul_lt_mul_left h2 (Nat.zero_le _)
-    exact (Nat.le_div_iff_mul_le (pow_pos hg_pos 3)).mpr (by linarith)
+    exact (Nat.le_div_iff_mul_le (pow_pos hg_pos 3)).mpr (by rw [mul_comm]; exact h3.le)
   have hdiv : c ^ 6 / U ^ 7 = n := by
     rw [← hheq, add_comm, Nat.add_mul_div_left _ _ (pow_pos (by omega) 7), Nat.div_eq_of_lt hV2_lt_U7, zero_add]
   have hrem : c ^ 6 % U ^ 7 = V2 ^ 3 := by
@@ -1850,7 +1902,7 @@ private lemma scaled_763_high_elim {a b c n U V1 V2 : ℕ}
   · have hr_le : r ≤ 30430 := by
       have : r ^ 2 < 2 * 463000000 := by omega
       by_contra hgt; push Not at hgt
-      have : 30431 ^ 2 ≤ r ^ 2 := Nat.mul_le_mul hgt hgt; omega
+      have : 30431 ^ 2 ≤ r ^ 2 := Nat.pow_le_pow_left hgt 2; omega
     have hpar : r % 2 = 1 ∧ s0 % 2 = 1 := by
       have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by have : r ^ 2 + s0 ^ 2 = 2 * c := by omega; omega
       have hr2 : r ^ 2 % 2 = r % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt r (by omega : 0 < 2); interval_cases r % 2 <;> norm_num
@@ -1877,7 +1929,7 @@ private lemma scaled_763_high_elim {a b c n U V1 V2 : ℕ}
   · have hr_le : r ≤ 21518 := by
       have : r ^ 2 < 463000000 := by omega
       by_contra hgt; push Not at hgt
-      have : 21519 ^ 2 ≤ r ^ 2 := Nat.mul_le_mul hgt hgt; omega
+      have : 21519 ^ 2 ≤ r ^ 2 := Nat.pow_le_pow_left hgt 2; omega
     have hr8_lt : r ^ 8 / 2 ^ 3 < 2 ^ 260 := by
       calc r ^ 8 / 2 ^ 3 ≤ r ^ 8 := Nat.div_le_self _ _
         _ ≤ 21518 ^ 8 := Nat.pow_le_pow_left hr_le 8
@@ -1966,6 +2018,8 @@ private lemma curve_strictMono {X z s : ℕ} (hX : 3 ≤ X) (hs1 : 1 ≤ s) (hsz
     have hlt2 : (s : ℝ) * (y * (((X : ℝ) ^ 2 + y ^ 2) ^ ((1 : ℝ) / 2)) ^ (z - 2)) <
         (z : ℝ) * (y * (((X : ℝ) ^ 2 + y ^ 2) ^ ((1 : ℝ) / 2)) ^ (z - 2)) :=
       mul_lt_mul_of_pos_right hs_lt_zR (mul_pos hy_pos hpos_p)
+    have hlt := lt_of_le_of_lt hle1 hlt2
+    rw [mul_assoc (z : ℝ)]
     linarith
 
 private lemma hXVal_pos_of_gt {K z s X D1 D2 : ℕ}
@@ -1997,26 +2051,29 @@ private lemma hXVal_pos_of_gt {K z s X D1 D2 : ℕ}
       rw [← pow_add, Nat.sub_add_cancel hsz.le]
     have h2Ds_ne : (2 * (D : ℝ)) ^ s ≠ 0 := (pow_pos (by positivity) s).ne'
     have h2Dz_ne : (2 * (D : ℝ)) ^ z ≠ 0 := (pow_pos (by positivity) z).ne'
-    field_simp
-    rw [h2Dz]; ring
+    rw [mul_sub, mul_sub, mul_div_cancel₀ _ h2Dz_ne]
+    have hterm2 : (2 * (D : ℝ)) ^ z * (((X : ℝ) ^ 2 - (D : ℝ) ^ 2) ^ s / (2 * (D : ℝ)) ^ s) =
+        (2 * (D : ℝ)) ^ (z - s) * ((X : ℝ) ^ 2 - (D : ℝ) ^ 2) ^ s := by
+      rw [h2Dz, mul_comm ((2 * (D : ℝ)) ^ (z - s)), mul_assoc, mul_div_cancel₀ _ h2Ds_ne]
+    rw [hterm2]
+    ring
+  have hD1R : (0 : ℝ) < (D1 : ℝ) := by exact_mod_cast hD1
+  have hD2R : (0 : ℝ) < (D2 : ℝ) := by exact_mod_cast (show 0 < D2 by omega)
   let Y1 : ℝ := ((X : ℝ) ^ 2 - (D1 : ℝ) ^ 2) / (2 * (D1 : ℝ))
   let Y2 : ℝ := ((X : ℝ) ^ 2 - (D2 : ℝ) ^ 2) / (2 * (D2 : ℝ))
   have hY2_ge1 : 1 ≤ Y2 := by
     dsimp [Y2]
-    have hD2_posR : (0 : ℝ) < (D2 : ℝ) := by exact_mod_cast (show 0 < D2 by omega)
     rw [le_div_iff₀ (by positivity)]
     have hle : (D2 : ℝ) ≤ (X : ℝ) - 1 := by
       have : (D2 : ℝ) ≤ ((X - 1 : ℕ) : ℝ) := by exact_mod_cast hD2
       rwa [Nat.cast_sub (by omega), Nat.cast_one] at this
-    nlinarith only [hle, hD2_posR]
+    nlinarith only [hle, hD2R]
   have hY2_lt_Y1 : Y2 < Y1 := by
     dsimp [Y1, Y2]
     have h1 : (0 : ℝ) < 2 * (D1 : ℝ) := by positivity
     have h2 : (0 : ℝ) < 2 * (D2 : ℝ) := by positivity
     rw [div_lt_div_iff₀ h2 h1]
     have hltR : (D1 : ℝ) < (D2 : ℝ) := by exact_mod_cast hlt
-    have hD1R : (0 : ℝ) < (D1 : ℝ) := by exact_mod_cast hD1
-    have hD2R : (0 : ℝ) < (D2 : ℝ) := by exact_mod_cast (show 0 < D2 by omega)
     have hdiff : ((X : ℝ) ^ 2 - (D1 : ℝ) ^ 2) * (2 * (D2 : ℝ)) -
         ((X : ℝ) ^ 2 - (D2 : ℝ) ^ 2) * (2 * (D1 : ℝ)) =
         2 * ((D2 : ℝ) - (D1 : ℝ)) * ((X : ℝ) ^ 2 + (D1 : ℝ) * (D2 : ℝ)) := by ring
@@ -2027,12 +2084,12 @@ private lemma hXVal_pos_of_gt {K z s X D1 D2 : ℕ}
   have h2R : (0 : ℝ) ≤ (hXVal K z s X D2 : ℝ) := by exact_mod_cast h2
   rw [hval_eq D2 (by omega) hD2] at h2R
   have h2_inner : 0 ≤ (((X : ℝ) ^ 2 + Y2 ^ 2) ^ ((z : ℝ) / 2) - Y2 ^ s) - (X : ℝ) ^ K :=
-    nonneg_of_mul_nonneg_right h2R (by positivity)
+    nonneg_of_mul_nonneg_right h2R (pow_pos (by push_cast; linarith) z)
   have h1_inner : 0 < (((X : ℝ) ^ 2 + Y1 ^ 2) ^ ((z : ℝ) / 2) - Y1 ^ s) - (X : ℝ) ^ K := by
     linarith
   have h1R : (0 : ℝ) < (hXVal K z s X D1 : ℝ) := by
     rw [hval_eq D1 hD1 (by omega)]
-    exact mul_pos (by positivity) h1_inner
+    exact mul_pos (pow_pos (by push_cast; linarith) z) h1_inner
   exact_mod_cast h1R
 
 private def bsearchD (K z s X : ℕ) : ℕ → ℕ → ℕ → Bool
@@ -2134,14 +2191,15 @@ private lemma checkXRange_sound {K z s XMax X Y W_hyp : ℕ}
     have hD_lt_X : D < X := by
       have hDZ : (D : ℤ) + (Y : ℤ) = (W_hyp : ℤ) := by exact_mod_cast hD_add
       have : (D : ℤ) ^ 2 < (X : ℤ) ^ 2 := by nlinarith only [hDZ, hpythZ, show (0 : ℤ) < (Y : ℤ) by omega, show (0 : ℤ) < (D : ℤ) by omega]
-      have hDZ_lt : (D : ℤ) < (X : ℤ) := by nlinarith only [this, Nat.cast_nonneg D, Nat.cast_nonneg X]
+      have hDZ_lt : (D : ℤ) < (X : ℤ) := by
+        nlinarith only [this, show (0 : ℤ) ≤ (D : ℤ) by omega, show (0 : ℤ) ≤ (X : ℤ) by omega]
       exact_mod_cast hDZ_lt
     zify [Nat.mul_le_mul hD_lt_X.le hD_lt_X.le]
     have hDZ : (D : ℤ) + (Y : ℤ) = (W_hyp : ℤ) := by exact_mod_cast hD_add
     nlinarith only [hDZ, hpythZ]
   have hD_le : D ≤ X - 1 := by
     have hD_lt_X : D < X := by
-      have : 0 < 2 * D * Y := by positivity
+      have : 0 < 2 * D * Y := mul_pos (mul_pos (by norm_num) (by omega)) hY
       by_contra hge; push Not at hge
       have := Nat.mul_le_mul hge hge; omega
     omega
@@ -2307,7 +2365,8 @@ theorem scaled_bounded_elim {a b c n K z s U V1 V2 : ℕ}
   · rw [ite_eq_left h5] at hcap
     obtain ⟨rfl, rfl, rfl⟩ := h5
     have hn_le : n ≤ 9 := by
-      have : n ^ 7 < 7500000 := (show n ^ 7 = V1 by simpa using hr.hV1_eq.symm) ▸ (hV1_lt_c.trans_le hcap)
+      have hV1n : V1 = n ^ 7 := by simpa using hr.hV1_eq
+      have : n ^ 7 < 7500000 := by rw [← hV1n]; exact hV1_lt_c.trans_le hcap
       by_contra hgt; push Not at hgt
       have : 10 ^ 7 ≤ n ^ 7 := Nat.pow_le_pow_left hgt 7; omega
     have hpow_lt : n ^ 7 < 2 ^ 260 := by
@@ -2322,7 +2381,8 @@ theorem scaled_bounded_elim {a b c n K z s U V1 V2 : ℕ}
     obtain ⟨rfl, rfl, hK10⟩ := h6
     have hK_le := hr.hK_le
     have hn_le : n ≤ 6 := by
-      have : n ^ 7 < 640000 := (show n ^ 7 = V1 by simpa using hr.hV1_eq.symm) ▸ (hV1_lt_c.trans_le hcap)
+      have hV1n : V1 = n ^ 7 := by simpa using hr.hV1_eq
+      have : n ^ 7 < 640000 := by rw [← hV1n]; exact hV1_lt_c.trans_le hcap
       by_contra hgt; push Not at hgt
       have : 7 ^ 7 ≤ n ^ 7 := Nat.pow_le_pow_left hgt 7; omega
     have hpow_lt : n ^ 7 < 2 ^ 260 := by
@@ -2402,7 +2462,7 @@ theorem scaled_runge_11_elim {a b c n K z s U V1 V2 : ℕ}
       rcases hr.uv_perm with ⟨rfl, h⟩ | ⟨rfl, h⟩ <;> (rw [h]; linarith [hp.2.2.2.2])
     have hKz : K = z + (K - z) := by have := hr.hz_lt_K; omega
     have hzs : z = (z - s) + s := by have := hr.hs_lt_z; omega
-    refine ⟨by nlinarith only [hU3, hn], by positivity, by have := hp.2.2.1; positivity, ?_, ?_⟩
+    refine ⟨by nlinarith only [hU3, hn], mul_pos hVp (by omega), mul_pos hp.2.2.1 (by omega), ?_, ?_⟩
     · rw [mul_pow, mul_pow, mul_pow, ← add_mul, hpyth_uv]
     · have e1 : (U * n) ^ K = n ^ z * (U ^ K * n ^ (K - z)) := by rw [mul_pow, hKz, pow_add]; ring
       have e2 : (V1 * V2 * n) ^ s = n ^ z * V2 ^ s := by
@@ -2432,16 +2492,27 @@ theorem scaled_runge_11_elim {a b c n K z s U V1 V2 : ℕ}
   · exact checkXRange_sound (by norm_num) (by norm_num) hX3 (by omega) (by omega) hYpos hWpos hpyth heq xRange_752_valid
   · -- (7, 6, 1): Fiber.six clamp -> n ≤ 7, log c ≤ 31.43 -> c ≤ 45e12
     have hlogX : Real.log ((U * n : ℕ) : ℝ) ≤ 269 / 10 := by
-      have h1 : Real.log ((U * n : ℕ) : ℝ) ≤ Real.log ((476286202269 : ℕ) : ℝ) :=
-        Real.log_le_log (by exact_mod_cast (show 0 < U * n by omega)) (by exact_mod_cast hlt.le)
-      exact h1.trans (by push_cast; beal_num)
+      have hUn_le : ((U * n : ℕ) : ℝ) ≤ (48 : ℝ) * (10 : ℝ) ^ (10 : ℕ) := by
+        have : U * n ≤ 48 * 10 ^ 10 := by omega
+        exact_mod_cast this
+      have h1 : Real.log ((U * n : ℕ) : ℝ) ≤ Real.log ((48 : ℝ) * (10 : ℝ) ^ (10 : ℕ)) :=
+        Real.log_le_log (by exact_mod_cast (show 0 < U * n by omega)) hUn_le
+      rw [Real.log_mul (by norm_num) (by positivity), Real.log_pow] at h1
+      have h48 : Real.log (48 : ℝ) + ((10 : ℕ) : ℝ) * Real.log (10 : ℝ) ≤ 269 / 10 := by
+        push_cast; beal_num
+      exact h1.trans h48
     have ⟨hn7, hlogc⟩ := HexFiberAnalytic.scaled_761_fiber_clamp hp hn hr hlogX
     have hc_le : c ≤ 45000000000000 := by
-      have hlt_log : Real.log (c : ℝ) < Real.log ((45000000000001 : ℕ) : ℝ) :=
-        lt_of_le_of_lt hlogc (by push_cast; beal_num)
-      have hc_lt : (c : ℝ) < ((45000000000001 : ℕ) : ℝ) :=
+      have h45 : (3143 : ℝ) / 100 < Real.log (45 : ℝ) + ((12 : ℕ) : ℝ) * Real.log (10 : ℝ) := by
+        push_cast; beal_num
+      have h45_eq : Real.log (45 : ℝ) + ((12 : ℕ) : ℝ) * Real.log (10 : ℝ) =
+          Real.log ((45 : ℝ) * (10 : ℝ) ^ (12 : ℕ)) := by
+        rw [Real.log_mul (by norm_num) (by positivity), Real.log_pow]
+      have hlt_log : Real.log (c : ℝ) < Real.log ((45 : ℝ) * (10 : ℝ) ^ (12 : ℕ)) :=
+        lt_of_le_of_lt hlogc (h45_eq ▸ h45)
+      have hc_lt : (c : ℝ) < (45 : ℝ) * (10 : ℝ) ^ (12 : ℕ) :=
         (Real.log_lt_log_iff (by exact_mod_cast hp.2.2.1) (by positivity)).mp hlt_log
-      have : c < 45000000000001 := by exact_mod_cast hc_lt
+      have hc_ltN : c < 45 * 10 ^ 12 := by exact_mod_cast hc_lt
       omega
     have hpow_lt : n ^ 5 < 2 ^ 260 := by
       calc n ^ 5 ≤ 7 ^ 5 := Nat.pow_le_pow_left hn7 5

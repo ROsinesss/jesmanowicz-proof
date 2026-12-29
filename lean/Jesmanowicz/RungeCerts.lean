@@ -354,7 +354,7 @@ private lemma scaled_to_unscaled {a b c n K z s U V1 V2 : ℕ}
   have hV_pos : 0 < V1 * V2 := by rcases hr.uv_perm with ⟨_, h⟩ | ⟨_, h⟩ <;> (rw [h]; first | exact hp.2.1 | exact hp.1)
   have hpyth_uv : U ^ 2 + (V1 * V2) ^ 2 = c ^ 2 := by
     rcases hr.uv_perm with ⟨rfl, h⟩ | ⟨rfl, h⟩ <;> (rw [h]; linarith [hp.2.2.2.2])
-  refine ⟨by nlinarith only [hU3, hn], by positivity, by have := hp.2.2.1; positivity, ?_, ?_⟩
+  refine ⟨by nlinarith only [hU3, hn], mul_pos hV_pos (by omega), mul_pos hp.2.2.1 (by omega), ?_, ?_⟩
   · rw [mul_pow, mul_pow, mul_pow, ← add_mul, hpyth_uv]
   · have hKz : K = z + (K - z) := by have := hr.hz_lt_K; omega
     have hz_s : z = (z - s) + s := by have := hr.hs_lt_z; omega

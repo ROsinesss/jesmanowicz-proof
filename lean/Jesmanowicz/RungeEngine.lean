@@ -66,15 +66,14 @@ lemma abs_evalPoly_le : ∀ (p : List ℚ) {t : ℝ} {t0 : ℚ},
   | [], _, _, _, _ => by simp [evalPoly, evalAbsQ]
   | c :: cs, t, t0, ht0, hle => by
     have ih := abs_evalPoly_le cs ht0 hle
-    have ht0_nn : 0 ≤ evalAbsQ cs t0 := evalAbsQ_nonneg cs (by
-      have : (0 : ℝ) ≤ (t0 : ℝ) := ht0.trans hle
-      exact_mod_cast this)
+    have ht0R_nn : (0 : ℝ) ≤ (t0 : ℝ) := ht0.trans hle
+    have ht0_nn : 0 ≤ evalAbsQ cs t0 := evalAbsQ_nonneg cs (by exact_mod_cast ht0R_nn)
     calc |evalPoly (c :: cs) t|
         = |(c : ℝ) + t * evalPoly cs t| := rfl
       _ ≤ |(c : ℝ)| + |t * evalPoly cs t| := abs_add_le _ _
       _ = |(c : ℝ)| + t * |evalPoly cs t| := by rw [abs_mul, abs_of_nonneg ht0]
-      _ ≤ |(c : ℝ)| + (t0 : ℝ) * ((evalAbsQ cs t0 : ℚ) : ℝ) := by
-          gcongr
+      _ ≤ |(c : ℝ)| + (t0 : ℝ) * ((evalAbsQ cs t0 : ℚ) : ℝ) :=
+          add_le_add le_rfl (mul_le_mul hle ih (abs_nonneg _) ht0R_nn)
       _ = ((evalAbsQ (c :: cs) t0 : ℚ) : ℝ) := by
           simp [evalAbsQ, qAbs_cast]
 
@@ -172,6 +171,10 @@ def dropPoly : ℕ → List ℚ → List ℚ
   | _ + 1, [] => []
   | n + 1, _ :: as => dropPoly n as
 
+private lemma dropPoly_nil : ∀ n, dropPoly n [] = []
+  | 0 => rfl
+  | _ + 1 => rfl
+
 /-- Take the first `n` coefficients. -/
 def takePoly : ℕ → List ℚ → List ℚ
   | 0, _ => []
@@ -191,7 +194,7 @@ lemma evalPoly_of_isZeroPrefix : ∀ (n : ℕ) (p : List ℚ) (t : ℝ),
 lemma evalPoly_take_add_drop : ∀ (n : ℕ) (p : List ℚ) (t : ℝ),
     evalPoly p t = evalPoly (takePoly n p) t + t ^ n * evalPoly (dropPoly n p) t
   | 0, _, _ => by simp [takePoly, dropPoly, evalPoly]
-  | n + 1, [], _, _ => by simp [takePoly, dropPoly, evalPoly]
+  | n + 1, [], _ => by simp [takePoly, dropPoly, evalPoly]
   | n + 1, a :: as, t => by
     have ih := evalPoly_take_add_drop n as t
     simp only [evalPoly, takePoly, dropPoly, ih, pow_succ']
@@ -690,7 +693,11 @@ private lemma evalTermsInt_approx (W K z stepD N : ℕ)
         ((if 0 < ma then qAbs (coef : ℚ) * t0 ^ (W - eWt) * (ma : ℚ) * wBd ^ (ma - 1) * ew
           else if 0 < mc then qAbs (coef : ℚ) * t0 ^ (W - eWt) * (mc : ℚ) * dBd ^ (mc - 1) * ed
           else 0 : ℚ) : ℝ) * t ^ (N + 1) := by
-      rw [hterm_eq, evalPoly_shift, evalPoly_scale]
+      rw [hterm_eq, evalPoly_shift, evalPoly_scale, Rat.cast_intCast]
+      have ht_pow : t ^ (W - eWt) ≤ (t0 : ℝ) ^ (W - eWt) :=
+        pow_le_pow_left₀ ht_pos.le ht_le_t0 _
+      have hmul1 : |(coef : ℝ)| * t ^ (W - eWt) ≤ |(coef : ℝ)| * (t0 : ℝ) ^ (W - eWt) :=
+        mul_le_mul_of_nonneg_left ht_pow (abs_nonneg _)
       by_cases hma : 0 < ma
       · have hmc0 : mc = 0 := hdisj.resolve_left (by omega)
         subst hmc0
@@ -708,8 +715,9 @@ private lemma evalTermsInt_approx (W K z stepD N : ℕ)
           (mul_le_mul_of_nonneg_left hw_err (by positivity))
         calc |(coef : ℝ)| * t ^ (W - eWt) * |wSol ^ ma - (evalPoly wCs t) ^ ma|
             ≤ |(coef : ℝ)| * (t0 : ℝ) ^ (W - eWt) *
-                ((ma : ℝ) * (wBd : ℝ) ^ (ma - 1) * ((ew : ℝ) * t ^ (N + 1))) := by
-              gcongr
+                ((ma : ℝ) * (wBd : ℝ) ^ (ma - 1) * ((ew : ℝ) * t ^ (N + 1))) :=
+              mul_le_mul hmul1 hpow (abs_nonneg _)
+                (mul_nonneg (abs_nonneg _) (pow_nonneg (ht_pos.le.trans ht_le_t0) _))
           _ = ((qAbs (coef : ℚ) * t0 ^ (W - eWt) * (ma : ℚ) * wBd ^ (ma - 1) * ew : ℚ) : ℝ) *
                 t ^ (N + 1) := by
               simp [qAbs_cast]; ring
@@ -731,8 +739,9 @@ private lemma evalTermsInt_approx (W K z stepD N : ℕ)
             (mul_le_mul_of_nonneg_left hd_err (by positivity))
           calc |(coef : ℝ)| * t ^ (W - eWt) * |dSol ^ mc - (evalPoly dCs t) ^ mc|
               ≤ |(coef : ℝ)| * (t0 : ℝ) ^ (W - eWt) *
-                  ((mc : ℝ) * (dBd : ℝ) ^ (mc - 1) * ((ed : ℝ) * t ^ (N + 1))) := by
-                gcongr
+                  ((mc : ℝ) * (dBd : ℝ) ^ (mc - 1) * ((ed : ℝ) * t ^ (N + 1))) :=
+                mul_le_mul hmul1 hpow (abs_nonneg _)
+                  (mul_nonneg (abs_nonneg _) (pow_nonneg (ht_pos.le.trans ht_le_t0) _))
             _ = ((qAbs (coef : ℚ) * t0 ^ (W - eWt) * (mc : ℚ) * dBd ^ (mc - 1) * ed : ℚ) : ℝ) *
                   t ^ (N + 1) := by
                 simp [qAbs_cast]; ring
@@ -835,9 +844,18 @@ theorem runge_cert_elim (cert : RungeCert)
     have hV0' : (match vCs with
       | c0 :: cs => decide (c0 = 1) && decide (evalAbsQ cs t0 * t0 ≤ 1 / 4)
       | [] => false) = true := hV0
+    have hZeroG' : isZeroPrefix (N + 1) gRes = true := hZeroG
+    have hZeroW' : isZeroPrefix (N + 1) wRes = true := hZeroW
+    have hQ1z' : isZeroPrefix (W + 1) Q1 = true := hQ1z
+    have hQ2z' : isZeroPrefix (W + 1) Q2 = true := hQ2z
     have hcLip_pos' : 0 < cLip := hcLip_pos
+    have hC3_1' : t0 * evalAbsQ c1Poly t0 + B1 * t0 ^ (R + 1) < 1 := hC3_1
+    have hC3_2' : t0 * evalAbsQ c2Poly t0 + B2 * t0 ^ (R + 1) < 1 := hC3_2
+    have hC4a_z' : isZeroPrefix (cert.r1 - 1) c1Poly = true := hC4a_z
     have hC4a_ineq' : t1 * evalAbsQ (dropPoly (cert.r1 - 1 + 1) c1Poly) t1 +
       B1 * t1 ^ (R - (cert.r1 - 1)) < qAbs (getCoeff c1Poly (cert.r1 - 1)) := hC4a_ineq
+    have hC4b' : checkIvsCover' c1Poly c2Poly B1 B2 R t0 t1 cert.ivs = true := hC4b
+    clear hX0t0 hqBd_le hvMin_le hV0 hZeroG hZeroW hQ1z hQ2z hcLip_pos hC3_1 hC3_2 hC4a_z hC4a_ineq hC4b
     -- Step 1: Define `t = (X : ℝ)^(-1/z)` and prove `0 < t ≤ t0 < 1`
     have hX_posR : (0 : ℝ) < (X : ℝ) := by exact_mod_cast (show 0 < X by omega)
     have ht0_pos : 0 < t0 := lt_of_lt_of_le ht1_pos ht1_le_t0
@@ -860,7 +878,7 @@ theorem runge_cert_elim (cert : RungeCert)
       have hX0_le : (cert.X0 : ℝ)⁻¹ ≤ (t0 : ℝ) ^ z := by
         have h1 : (1 : ℝ) ≤ (cert.X0 : ℝ) * (t0 : ℝ) ^ z := by exact_mod_cast hX0t0'
         rw [inv_le_iff_one_le_mul₀ (by exact_mod_cast (show 0 < cert.X0 by omega))]
-        exact h1
+        rwa [mul_comm]
       linarith
     -- Step 2: Set `D = W_hyp - Y`, `v = 2 * D * t^stepD`, verify exact algebraic identities
     have hY_lt_W : Y < W_hyp := by
@@ -925,7 +943,8 @@ theorem runge_cert_elim (cert : RungeCert)
       have h1 : (W_hyp : ℝ) ^ z * t ^ (K * z) = ((1 + tv2) / v) ^ z := by
         rw [pow_mul, ← mul_pow, hW_eq]
       have h2 : (Y : ℝ) ^ s * t ^ (K * z) = t ^ bExp * ((1 - tv2) / v) ^ s := by
-        have hsplit : K * z = bExp + K * s := by dsimp [bExp]; omega
+        have hsplit : K * z = bExp + K * s := by
+          dsimp [bExp]; rw [← Nat.mul_add, Nat.sub_add_cancel hsz.le]
         rw [hsplit, pow_add, mul_comm (t ^ bExp), ← mul_assoc, pow_mul, ← mul_pow, hY_eq, mul_comm]
       have h3 : (X : ℝ) ^ K * t ^ (K * z) = 1 := by
         rw [mul_comm K z, pow_mul, ← mul_pow, hXt_eq, one_pow]
@@ -936,10 +955,12 @@ theorem runge_cert_elim (cert : RungeCert)
       have hvs : v ^ z = v ^ (z - s) * v ^ s := by rw [← pow_add, Nat.sub_add_cancel hsz.le]
       have hvz_ne : v ^ z ≠ 0 := (pow_pos hv_pos z).ne'
       have hvs_ne : v ^ s ≠ 0 := (pow_pos hv_pos s).ne'
+      have hterm : ((1 - tv2) / v) ^ s * v ^ z = v ^ (z - s) * (1 - tv2) ^ s := by
+        rw [div_pow, hvs, div_mul_eq_mul_div, mul_comm (v ^ (z - s)), ← mul_assoc,
+          mul_div_cancel_right₀ _ hvs_ne]
+        ring
       have hfinal := congrArg (· * v ^ z) hmul
-      rw [sub_mul, one_mul, div_pow, div_mul_cancel₀ _ hvz_ne,
-        mul_assoc, div_pow, hvs, div_mul_eq_mul_div, mul_assoc, mul_comm (v ^ (z - s)),
-        mul_div_cancel_left₀ _ hvs_ne] at hfinal
+      rw [sub_mul, one_mul, div_pow, div_mul_cancel₀ _ hvz_ne, mul_assoc, hterm] at hfinal
       linarith
     -- Step 3: Localize `3/4 ≤ v ≤ 5/4`
     have hv_le_54 : v ≤ 5 / 4 := by
@@ -952,7 +973,9 @@ theorem runge_cert_elim (cert : RungeCert)
       have htv2_lt : tv2 < 1 / 4 := by
         by_contra hge4; push Not at hge4
         have hta_le : t ^ aExp ≤ (t0 : ℝ) ^ aExp := pow_le_pow_left₀ ht_pos.le ht_le_t0 aExp
-        have hq : (qBd : ℝ) ≤ 1 / 4 := by exact_mod_cast hqBd_le'
+        have hq : (qBd : ℝ) ≤ 1 / 4 := by
+          have h := Rat.cast_le (K := ℝ).mpr hqBd_le'
+          push_cast at h; exact h
         dsimp [qBd] at hq
         push_cast at hq
         have ht0a_le : (t0 : ℝ) ^ aExp ≤ 16 / 25 := by linarith
@@ -983,10 +1006,13 @@ theorem runge_cert_elim (cert : RungeCert)
           _ = t ^ bExp * v ^ (z - s) := mul_one _
           _ ≤ (t0 : ℝ) ^ bExp * (3 / 4 : ℝ) ^ (z - s) := by gcongr
       have h4 : (3 / 4 : ℝ) ^ z + (t0 : ℝ) ^ bExp * (3 / 4 : ℝ) ^ (z - s) ≤ 1 := by
-        exact_mod_cast hvMin_le'
+        have h := Rat.cast_le (K := ℝ).mpr hvMin_le'
+        push_cast at h; exact h
       linarith
     have hqBd_pos : 0 ≤ qBd := by dsimp [qBd]; positivity
-    have hqBd_leR : (qBd : ℝ) ≤ 1 / 4 := by exact_mod_cast hqBd_le'
+    have hqBd_leR : (qBd : ℝ) ≤ 1 / 4 := by
+      have h := Rat.cast_le (K := ℝ).mpr hqBd_le'
+      push_cast at h; exact h
     have htv2_le_qBd : tv2 ≤ (qBd : ℝ) := by
       dsimp [tv2, qBd]
       push_cast
@@ -1003,11 +1029,14 @@ theorem runge_cert_elim (cert : RungeCert)
           abs_evalPoly_le cs ht_pos.le ht_le_t0
         have htail_bd : t * |evalPoly cs t| ≤ 1 / 4 := by
           calc t * |evalPoly cs t|
-              ≤ (t0 : ℝ) * ((evalAbsQ cs t0 : ℚ) : ℝ) := by gcongr
+              ≤ (t0 : ℝ) * ((evalAbsQ cs t0 : ℚ) : ℝ) :=
+                mul_le_mul ht_le_t0 habs (abs_nonneg _) ht0_posR.le
             _ = ((evalAbsQ cs t0 * t0 : ℚ) : ℝ) := by push_cast; ring
-            _ ≤ 1 / 4 := by exact_mod_cast hV0'.2
-        have hev : evalPoly vCs t = 1 + t * evalPoly cs t := by
-          rw [hv_eq]; simp [evalPoly, hV0'.1]
+            _ ≤ 1 / 4 := by
+                have h := Rat.cast_le (K := ℝ).mpr hV0'.2
+                push_cast at h; exact h
+        have hev : evalPoly (c0 :: cs) t = 1 + t * evalPoly cs t := by
+          simp [evalPoly, hV0'.1]
         have habs' := abs_le.mp (show |t * evalPoly cs t| ≤ 1 / 4 by
           rwa [abs_mul, abs_of_nonneg ht_pos.le])
         constructor <;> linarith
@@ -1026,7 +1055,7 @@ theorem runge_cert_elim (cert : RungeCert)
         evalPoly_scale, evalPoly, sq]
       ring
     have hG_res_bd : |evalPoly gRes t| ≤ (epsG : ℝ) * t ^ (N + 1) := by
-      rw [evalPoly_of_isZeroPrefix (N + 1) gRes t hZeroG, abs_mul,
+      rw [evalPoly_of_isZeroPrefix (N + 1) gRes t hZeroG', abs_mul,
         abs_of_nonneg (pow_nonneg ht_pos.le _)]
       have htail := abs_evalPoly_le (dropPoly (N + 1) gRes) ht_pos.le ht_le_t0
       calc t ^ (N + 1) * |evalPoly (dropPoly (N + 1) gRes) t|
@@ -1043,10 +1072,11 @@ theorem runge_cert_elim (cert : RungeCert)
       calc (1 / 4 : ℝ) * t ^ aExp * (v + vN) * |v - vN|
           ≤ (1 / 4 : ℝ) * (t0 : ℝ) ^ aExp * (2 * (5 / 4 : ℝ)) * |v - vN| := by
             have hvv : v + vN ≤ 2 * (5 / 4 : ℝ) := by linarith
+            have hvv_nn : 0 ≤ v + vN := by linarith
             gcongr
         _ = (1 / 2 : ℝ) * (t0 : ℝ) ^ aExp * (5 / 4 : ℝ) * |v - vN| := by ring
     have hE1_diff : |(1 + tv2) ^ z - (1 + qN) ^ z| ≤ (dE1 : ℝ) * |v - vN| := by
-      have h1 := abs_pow_sub_pow_le (M := 1 + (qBd : ℝ)) (by positivity)
+      have h1 := abs_pow_sub_pow_le (M := 1 + (qBd : ℝ)) (x := 1 + tv2) (y := 1 + qN) (by positivity)
         (by rw [abs_of_nonneg (by linarith)]; linarith)
         (by rw [abs_of_nonneg (by linarith)]; linarith) z
       rw [show (1 + tv2) - (1 + qN) = tv2 - qN by ring] at h1
@@ -1062,10 +1092,10 @@ theorem runge_cert_elim (cert : RungeCert)
           t ^ bExp * ((v ^ (z - s) - vN ^ (z - s)) * (1 - tv2) ^ s +
             vN ^ (z - s) * ((1 - tv2) ^ s - (1 - qN) ^ s)) := by ring
       rw [hsplit, abs_mul, abs_of_nonneg (pow_nonneg ht_pos.le _)]
-      have hpa := abs_pow_sub_pow_le (M := (5 / 4 : ℝ)) (by norm_num)
+      have hpa := abs_pow_sub_pow_le (M := (5 / 4 : ℝ)) (x := v) (y := vN) (by norm_num)
         (by rw [abs_of_nonneg hv_pos.le]; exact hv_le_54)
         (by rw [abs_of_nonneg (by linarith)]; exact hvN_bounds.2) (z - s)
-      have hpb := abs_pow_sub_pow_le (M := 1 + (qBd : ℝ)) (by positivity)
+      have hpb := abs_pow_sub_pow_le (M := 1 + (qBd : ℝ)) (x := 1 - tv2) (y := 1 - qN) (by positivity)
         (by rw [abs_of_nonneg (by linarith)]; linarith)
         (by rw [abs_of_nonneg (by linarith)]; linarith) s
       rw [show (1 - tv2) - (1 - qN) = -(tv2 - qN) by ring, abs_neg] at hpb
@@ -1111,7 +1141,7 @@ theorem runge_cert_elim (cert : RungeCert)
           _ ≤ (|(1 + tv2) ^ z - (1 + qN) ^ z| +
                 |t ^ bExp * v ^ (z - s) * (1 - tv2) ^ s -
                   t ^ bExp * vN ^ (z - s) * (1 - qN) ^ s|) + |evalPoly gRes t| :=
-                add_le_add_right (abs_sub _ _) _
+                add_le_add (abs_sub _ _) le_rfl
           _ ≤ ((dE1 : ℝ) * |v - vN| + (dE2 : ℝ) * |v - vN|) + (epsG : ℝ) * t ^ (N + 1) := by
                 gcongr
           _ = ((dE1 : ℝ) + (dE2 : ℝ)) * |v - vN| + (epsG : ℝ) * t ^ (N + 1) := by ring
@@ -1119,6 +1149,9 @@ theorem runge_cert_elim (cert : RungeCert)
       have hineq : (cLip : ℝ) * |v - vN| ≤ (epsG : ℝ) * t ^ (N + 1) := by
         have hc_eq : (cLip : ℝ) = (z : ℝ) * (3 / 4 : ℝ) ^ (z - 1) - ((dE1 : ℝ) + (dE2 : ℝ)) := by
           dsimp [cLip]; push_cast; ring
+        have hc_mul : (cLip : ℝ) * |v - vN| =
+            (z : ℝ) * (3 / 4 : ℝ) ^ (z - 1) * |v - vN| - ((dE1 : ℝ) + (dE2 : ℝ)) * |v - vN| := by
+          rw [hc_eq]; ring
         linarith
       have hdiv : |v - vN| ≤ ((epsG : ℝ) * t ^ (N + 1)) / (cLip : ℝ) :=
         (le_div_iff₀ hcLip_posR).mpr (by linarith)
@@ -1131,7 +1164,7 @@ theorem runge_cert_elim (cert : RungeCert)
       simp [evalPoly_sub, evalPoly_add, evalPoly_mul, evalPoly_shift, evalPoly_scale, evalPoly, sq]
       ring
     have hw_res_bd : |evalPoly wRes t| ≤ (wTail : ℝ) * t ^ (N + 1) := by
-      rw [evalPoly_of_isZeroPrefix (N + 1) wRes t hZeroW, abs_mul,
+      rw [evalPoly_of_isZeroPrefix (N + 1) wRes t hZeroW', abs_mul,
         abs_of_nonneg (pow_nonneg ht_pos.le _)]
       have htail := abs_evalPoly_le (dropPoly (N + 1) wRes) ht_pos.le ht_le_t0
       calc t ^ (N + 1) * |evalPoly (dropPoly (N + 1) wRes) t|
@@ -1152,7 +1185,7 @@ theorem runge_cert_elim (cert : RungeCert)
           _ = |evalPoly wRes t + (tv2 - qN) - evalPoly wCs t * (v - vN)| := by rw [hid]
           _ ≤ |evalPoly wRes t + (tv2 - qN)| + |evalPoly wCs t * (v - vN)| := abs_sub _ _
           _ ≤ (|evalPoly wRes t| + |tv2 - qN|) + |evalPoly wCs t| * |v - vN| := by
-                rw [abs_mul]; exact add_le_add_right (abs_add_le _ _) _
+                rw [abs_mul]; exact add_le_add (abs_add_le _ _) le_rfl
           _ ≤ (wTail : ℝ) * t ^ (N + 1) +
                 ((1 / 2 : ℝ) * (t0 : ℝ) ^ aExp * (5 / 4 : ℝ) * ((ev : ℝ) * t ^ (N + 1))) +
                 (wNBd : ℝ) * ((ev : ℝ) * t ^ (N + 1)) := by
@@ -1178,13 +1211,17 @@ theorem runge_cert_elim (cert : RungeCert)
       constructor
       · rw [abs_of_nonneg (div_nonneg (by linarith) hv_pos.le)]
         calc (1 + tv2) / v ≤ (1 + (qBd : ℝ)) / (3 / 4 : ℝ) := by gcongr
-          _ ≤ (wBd : ℝ) := by exact_mod_cast le_max_left ((1 + qBd) / (3 / 4 : ℚ)) wNBd
+          _ ≤ (wBd : ℝ) := by
+              have h := Rat.cast_le (K := ℝ).mpr (le_max_left ((1 + qBd) / (3 / 4 : ℚ)) wNBd)
+              push_cast at h; exact h
       · exact hwN_le.trans (by exact_mod_cast le_max_right ((1 + qBd) / (3 / 4 : ℚ)) wNBd)
     have hd_bd_all : |dSol| ≤ (dBd : ℝ) ∧ |evalPoly dCs t| ≤ (dBd : ℝ) := by
       constructor
       · rw [abs_of_nonneg (by dsimp [dSol]; linarith)]
         calc dSol ≤ (5 / 4 : ℝ) / 2 := by dsimp [dSol]; linarith
-          _ ≤ (dBd : ℝ) := by exact_mod_cast le_max_left ((5 / 4 : ℚ) / 2) (evalAbsQ dCs t0)
+          _ ≤ (dBd : ℝ) := by
+              have h := Rat.cast_le (K := ℝ).mpr (le_max_left ((5 / 4 : ℚ) / 2) (evalAbsQ dCs t0))
+              push_cast at h; exact h
       · exact (abs_evalPoly_le dCs ht_pos.le ht_le_t0).trans
           (by exact_mod_cast le_max_right ((5 / 4 : ℚ) / 2) (evalAbsQ dCs t0))
     have hwBd_nn : 0 ≤ wBd := le_trans (by positivity) (le_max_left _ _)
@@ -1221,7 +1258,7 @@ theorem runge_cert_elim (cert : RungeCert)
             | succ m ih =>
               intro P
               cases P with
-              | nil => simp [dropPoly]
+              | nil => simp [dropPoly, dropPoly_nil]
               | cons _ as =>
                 rw [show m + 1 + R = m + R + 1 by omega]
                 simpa [dropPoly] using ih as
@@ -1243,7 +1280,7 @@ theorem runge_cert_elim (cert : RungeCert)
               rw [abs_mul, abs_of_nonneg (pow_nonneg ht_pos.le _)]
               exact add_le_add happrox (mul_le_mul_of_nonneg_left htail_bd (pow_nonneg ht_pos.le _))
           _ = (B : ℝ) * t ^ (W + R + 1) := by
-              have : N + 1 = W + R + 1 := by dsimp [N]; omega
+              have : N + 1 = W + R + 1 := rfl
               rw [this]; dsimp [B]; push_cast; ring
       have hdiff : |(evalTermsInt terms W_hyp X D : ℝ) - t * evalPoly cPoly t| ≤
           (B : ℝ) * t ^ (R + 1) := by
@@ -1251,8 +1288,12 @@ theorem runge_cert_elim (cert : RungeCert)
         have h1 : t ^ W * |(evalTermsInt terms W_hyp X D : ℝ) - t * evalPoly cPoly t| ≤
             t ^ W * ((B : ℝ) * t ^ (R + 1)) := by
           calc t ^ W * |(evalTermsInt terms W_hyp X D : ℝ) - t * evalPoly cPoly t|
-              = |t ^ W * (evalTermsInt terms W_hyp X D : ℝ) - t ^ (W + 1) * evalPoly cPoly t| := by
-                rw [← abs_of_nonneg hposW.le, ← abs_mul]; congr 1; rw [pow_succ]; ring
+              = |t ^ W| * |(evalTermsInt terms W_hyp X D : ℝ) - t * evalPoly cPoly t| := by
+                rw [abs_of_nonneg hposW.le]
+            _ = |t ^ W * ((evalTermsInt terms W_hyp X D : ℝ) - t * evalPoly cPoly t)| := by
+                rw [← abs_mul]
+            _ = |t ^ W * (evalTermsInt terms W_hyp X D : ℝ) - t ^ (W + 1) * evalPoly cPoly t| := by
+                congr 1; rw [pow_succ]; ring
             _ ≤ (B : ℝ) * t ^ (W + R + 1) := hdiff_W
             _ = t ^ W * ((B : ℝ) * t ^ (R + 1)) := by
                 rw [show W + R + 1 = W + (R + 1) by omega, pow_add]; ring
@@ -1261,6 +1302,8 @@ theorem runge_cert_elim (cert : RungeCert)
         (buildLPErr_nonneg W K z stepD ht0_nn hwBd_nn hdBd_nn hew_nn hed_nn terms)
       have hPint_lt1 : |(evalTermsInt terms W_hyp X D : ℝ)| < 1 := by
         have hc_bd := abs_evalPoly_le cPoly ht_pos.le ht_le_t0
+        have hc_nn : (0 : ℝ) ≤ ((evalAbsQ cPoly t0 : ℚ) : ℝ) :=
+          Rat.cast_nonneg.mpr (evalAbsQ_nonneg cPoly ht0_nn)
         have hB_bd : (B : ℝ) * t ^ (R + 1) ≤ (B : ℝ) * (t0 : ℝ) ^ (R + 1) :=
           mul_le_mul_of_nonneg_left (pow_le_pow_left₀ ht_pos.le ht_le_t0 _) (by exact_mod_cast hB_nn)
         calc |(evalTermsInt terms W_hyp X D : ℝ)|
@@ -1285,8 +1328,8 @@ theorem runge_cert_elim (cert : RungeCert)
         calc t * |evalPoly cPoly t| ≤ (B : ℝ) * t ^ (R + 1) := hdiff
           _ = t * ((B : ℝ) * t ^ R) := by rw [pow_succ']; ring
       exact le_of_mul_le_mul_left h1 ht_pos
-    have hP1_bd := hkill cert.p1Terms hT1v hQ1z hC3_1
-    have hP2_bd := hkill cert.p2Terms hT2v hQ2z hC3_2
+    have hP1_bd := hkill cert.p1Terms hT1v hQ1z' hC3_1'
+    have hP2_bd := hkill cert.p2Terms hT2v hQ2z' hC3_2'
     have hB1_nn : 0 ≤ B1 := add_nonneg (evalAbsQ_nonneg _ ht0_nn)
       (buildLPErr_nonneg W K z stepD ht0_nn hwBd_nn hdBd_nn hew_nn hed_nn cert.p1Terms)
     have hB2_nn : 0 ≤ B2 := add_nonneg (evalAbsQ_nonneg _ ht0_nn)
@@ -1297,7 +1340,7 @@ theorem runge_cert_elim (cert : RungeCert)
       let r1_0 := cert.r1 - 1
       let leadQ := getCoeff c1Poly r1_0
       let rest1 := dropPoly (r1_0 + 1) c1Poly
-      have hsplit := evalPoly_split_at r1_0 c1Poly t hC4a_z
+      have hsplit := evalPoly_split_at r1_0 c1Poly t hC4a_z'
       have hrest_bd' : t * |evalPoly rest1 t| ≤ (t1 : ℝ) * ((evalAbsQ rest1 t1 : ℚ) : ℝ) := by
         have ht1_nn : 0 ≤ t1 := ht1_pos.le
         have hr_le : |evalPoly rest1 t| ≤ ((evalAbsQ rest1 t1 : ℚ) : ℝ) :=
@@ -1320,13 +1363,14 @@ theorem runge_cert_elim (cert : RungeCert)
       have hmul : (B1 : ℝ) * t ^ R < |evalPoly c1Poly t| := by
         rw [hsplit, abs_mul, abs_of_nonneg hpos_r.le]
         calc (B1 : ℝ) * t ^ R
-            = t ^ r1_0 * ((B1 : ℝ) * t ^ (R - r1_0)) := by
-              rw [show R = r1_0 + (R - r1_0) by omega, pow_add]; ring
+            = (B1 : ℝ) * (t ^ r1_0 * t ^ (R - r1_0)) := by
+              rw [← pow_add, Nat.add_sub_of_le (by omega)]
+          _ = t ^ r1_0 * ((B1 : ℝ) * t ^ (R - r1_0)) := by ring
           _ < t ^ r1_0 * |(leadQ : ℝ) + t * evalPoly rest1 t| :=
               mul_lt_mul_of_pos_left hstrict hpos_r
       linarith
     -- Step 8: (C4b) rules out `(t1, t0]`
-    exact checkIvsCover'_sound_lt c1Poly c2Poly B1 B2 R t0 hB1_nn hB2_nn cert.ivs t1 hC4b
+    exact checkIvsCover'_sound_lt c1Poly c2Poly B1 B2 R t0 hB1_nn hB2_nn cert.ivs t1 hC4b'
       ht1_lt_t ht_le_t0 hP1_bd hP2_bd
   · rw [ite_eq_right (by simpa using hpre)] at hver
     exact absurd hver Bool.false_ne_true
