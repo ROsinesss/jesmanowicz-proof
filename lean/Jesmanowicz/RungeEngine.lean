@@ -694,10 +694,8 @@ private lemma evalTermsInt_approx (W K z stepD N : ℕ)
           else if 0 < mc then qAbs (coef : ℚ) * t0 ^ (W - eWt) * (mc : ℚ) * dBd ^ (mc - 1) * ed
           else 0 : ℚ) : ℝ) * t ^ (N + 1) := by
       rw [hterm_eq, evalPoly_shift, evalPoly_scale, Rat.cast_intCast]
-      have ht_pow : t ^ (W - eWt) ≤ (t0 : ℝ) ^ (W - eWt) :=
-        pow_le_pow_left₀ ht_pos.le ht_le_t0 _
       have hmul1 : |(coef : ℝ)| * t ^ (W - eWt) ≤ |(coef : ℝ)| * (t0 : ℝ) ^ (W - eWt) :=
-        mul_le_mul_of_nonneg_left ht_pow (abs_nonneg _)
+        mul_le_mul_of_nonneg_left ht_pow_le (abs_nonneg _)
       by_cases hma : 0 < ma
       · have hmc0 : mc = 0 := hdisj.resolve_left (by omega)
         subst hmc0
@@ -717,7 +715,7 @@ private lemma evalTermsInt_approx (W K z stepD N : ℕ)
             ≤ |(coef : ℝ)| * (t0 : ℝ) ^ (W - eWt) *
                 ((ma : ℝ) * (wBd : ℝ) ^ (ma - 1) * ((ew : ℝ) * t ^ (N + 1))) :=
               mul_le_mul hmul1 hpow (abs_nonneg _)
-                (mul_nonneg (abs_nonneg _) (pow_nonneg (ht_pos.le.trans ht_le_t0) _))
+                (mul_nonneg (abs_nonneg _) (pow_nonneg (ht_pos.le.trans ht_le) _))
           _ = ((qAbs (coef : ℚ) * t0 ^ (W - eWt) * (ma : ℚ) * wBd ^ (ma - 1) * ew : ℚ) : ℝ) *
                 t ^ (N + 1) := by
               simp [qAbs_cast]; ring
@@ -741,7 +739,7 @@ private lemma evalTermsInt_approx (W K z stepD N : ℕ)
               ≤ |(coef : ℝ)| * (t0 : ℝ) ^ (W - eWt) *
                   ((mc : ℝ) * (dBd : ℝ) ^ (mc - 1) * ((ed : ℝ) * t ^ (N + 1))) :=
                 mul_le_mul hmul1 hpow (abs_nonneg _)
-                  (mul_nonneg (abs_nonneg _) (pow_nonneg (ht_pos.le.trans ht_le_t0) _))
+                  (mul_nonneg (abs_nonneg _) (pow_nonneg (ht_pos.le.trans ht_le) _))
             _ = ((qAbs (coef : ℚ) * t0 ^ (W - eWt) * (mc : ℚ) * dBd ^ (mc - 1) * ed : ℚ) : ℝ) *
                   t ^ (N + 1) := by
                 simp [qAbs_cast]; ring
@@ -956,8 +954,7 @@ theorem runge_cert_elim (cert : RungeCert)
       have hvz_ne : v ^ z ≠ 0 := (pow_pos hv_pos z).ne'
       have hvs_ne : v ^ s ≠ 0 := (pow_pos hv_pos s).ne'
       have hterm : ((1 - tv2) / v) ^ s * v ^ z = v ^ (z - s) * (1 - tv2) ^ s := by
-        rw [div_pow, hvs, div_mul_eq_mul_div, mul_comm (v ^ (z - s)), ← mul_assoc,
-          mul_div_cancel_right₀ _ hvs_ne]
+        rw [div_pow, hvs, div_mul_eq_mul_div, ← mul_assoc, mul_div_cancel_right₀ _ hvs_ne]
         ring
       have hfinal := congrArg (· * v ^ z) hmul
       rw [sub_mul, one_mul, div_pow, div_mul_cancel₀ _ hvz_ne, mul_assoc, hterm] at hfinal
@@ -1031,7 +1028,7 @@ theorem runge_cert_elim (cert : RungeCert)
           calc t * |evalPoly cs t|
               ≤ (t0 : ℝ) * ((evalAbsQ cs t0 : ℚ) : ℝ) :=
                 mul_le_mul ht_le_t0 habs (abs_nonneg _) ht0_posR.le
-            _ = ((evalAbsQ cs t0 * t0 : ℚ) : ℝ) := by push_cast; ring
+            _ = ((evalAbsQ cs t0 : ℚ) : ℝ) * (t0 : ℝ) := mul_comm _ _
             _ ≤ 1 / 4 := by
                 have h := Rat.cast_le (K := ℝ).mpr hV0'.2
                 push_cast at h; exact h
@@ -1212,7 +1209,8 @@ theorem runge_cert_elim (cert : RungeCert)
       · rw [abs_of_nonneg (div_nonneg (by linarith) hv_pos.le)]
         calc (1 + tv2) / v ≤ (1 + (qBd : ℝ)) / (3 / 4 : ℝ) := by gcongr
           _ ≤ (wBd : ℝ) := by
-              have h := Rat.cast_le (K := ℝ).mpr (le_max_left ((1 + qBd) / (3 / 4 : ℚ)) wNBd)
+              have h : (((1 + qBd) / (3 / 4 : ℚ) : ℚ) : ℝ) ≤ (wBd : ℝ) :=
+                Rat.cast_le (K := ℝ).mpr (le_max_left ((1 + qBd) / (3 / 4 : ℚ)) wNBd)
               push_cast at h; exact h
       · exact hwN_le.trans (by exact_mod_cast le_max_right ((1 + qBd) / (3 / 4 : ℚ)) wNBd)
     have hd_bd_all : |dSol| ≤ (dBd : ℝ) ∧ |evalPoly dCs t| ≤ (dBd : ℝ) := by
@@ -1220,7 +1218,8 @@ theorem runge_cert_elim (cert : RungeCert)
       · rw [abs_of_nonneg (by dsimp [dSol]; linarith)]
         calc dSol ≤ (5 / 4 : ℝ) / 2 := by dsimp [dSol]; linarith
           _ ≤ (dBd : ℝ) := by
-              have h := Rat.cast_le (K := ℝ).mpr (le_max_left ((5 / 4 : ℚ) / 2) (evalAbsQ dCs t0))
+              have h : (((5 / 4 : ℚ) / 2 : ℚ) : ℝ) ≤ (dBd : ℝ) :=
+                Rat.cast_le (K := ℝ).mpr (le_max_left ((5 / 4 : ℚ) / 2) (evalAbsQ dCs t0))
               push_cast at h; exact h
       · exact (abs_evalPoly_le dCs ht_pos.le ht_le_t0).trans
           (by exact_mod_cast le_max_right ((5 / 4 : ℚ) / 2) (evalAbsQ dCs t0))
