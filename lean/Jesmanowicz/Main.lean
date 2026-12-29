@@ -84,7 +84,8 @@ private lemma prim_cap_of_ge8 {K z s c : ℕ}
     rcases h2.2 with hl | hr | _
     · exact absurd ⟨h2.1, Or.inl hl⟩ hsec53
     · exact absurd ⟨h2.1, Or.inr hr⟩ hsec53
-    · have : s = 2 ∨ 3 ≤ s := by omega
+    · have hsne1 : s ≠ 1 := fun hs => h1 ⟨hs, by omega⟩
+      have : s = 2 ∨ 3 ≤ s := by omega
       rcases this with rfl | hs3
       · exact (hbounds.2.2.2.2.2.1 ⟨rfl, by omega⟩).trans (by norm_num)
       · exact (hbounds.2.2.2.2.2.2.2.2 ⟨hs3, by omega⟩).trans (by norm_num)
@@ -97,14 +98,26 @@ private lemma prim_cap_of_ge8 {K z s c : ℕ}
   rw [ite_eq_right h4]
   by_cases h5 : s = 1 ∧ 11 ≤ z
   · rw [ite_eq_left h5]; exact hbounds.2.2.2.1 h5
-  rw [ite_eq_right h5, ite_eq_right (show ¬(s = 2 ∧ z = 7) by omega)]
+  rw [ite_eq_right h5, ite_eq_right (show ¬(s = 2 ∧ z = 7) by rintro ⟨_, h⟩; omega)]
   by_cases h7 : s = 2 ∧ z = 8
   · rw [ite_eq_left h7]; exact hbounds.2.2.2.2.2.1 h7
   rw [ite_eq_right h7]
   by_cases h8 : s = 2 ∧ 9 ≤ z
   · rw [ite_eq_left h8]; exact hbounds.2.2.2.2.2.2.1 h8
-  rw [ite_eq_right h8, ite_eq_right (show ¬(3 ≤ s ∧ z = 6) by omega)]
-  have h10 : 3 ≤ s ∧ 7 ≤ z := by omega
+  rw [ite_eq_right h8, ite_eq_right (show ¬(3 ≤ s ∧ z = 6) by rintro ⟨_, h⟩; omega)]
+  have hsne1 : s ≠ 1 := fun hs => by
+    by_cases hz8' : z = 8
+    · exact h1 ⟨hs, hz8'⟩
+    · by_cases hz9 : z = 9
+      · exact h3 ⟨hs, hz9⟩
+      · by_cases hz10 : z = 10
+        · exact h4 ⟨hs, hz10⟩
+        · exact h5 ⟨hs, by omega⟩
+  have hsne2 : s ≠ 2 := fun hs => by
+    by_cases hz8' : z = 8
+    · exact h7 ⟨hs, hz8'⟩
+    · exact h8 ⟨hs, by omega⟩
+  have h10 : 3 ≤ s ∧ 7 ≤ z := ⟨by omega, by omega⟩
   rw [ite_eq_left h10]
   exact hbounds.2.2.2.2.2.2.2.2 h10
 
@@ -115,14 +128,15 @@ private lemma prim_cap_of_7s2 {K z s c : ℕ}
   unfold primBoxCap FiniteScan.primBoxCap
   have hnh2 : ¬(z ≤ 8 ∧ (z < 2 * s ∨ (s < z ∧ 2 * (z - s) + 2 ≤ K) ∨ K = z + 1)) := by
     rintro ⟨_, hl | hr | hKz'⟩ <;> omega
-  rw [ite_eq_right (show ¬(s = 1 ∧ z = 8) by omega), ite_eq_right hnh2,
-    ite_eq_right (show ¬(s = 1 ∧ z = 9) by omega), ite_eq_right (show ¬(s = 1 ∧ z = 10) by omega),
-    ite_eq_right (show ¬(s = 1 ∧ 11 ≤ z) by omega)]
+  rw [ite_eq_right (show ¬(s = 1 ∧ z = 8) by rintro ⟨_, h⟩; omega), ite_eq_right hnh2,
+    ite_eq_right (show ¬(s = 1 ∧ z = 9) by rintro ⟨_, h⟩; omega), ite_eq_right (show ¬(s = 1 ∧ z = 10) by rintro ⟨_, h⟩; omega),
+    ite_eq_right (show ¬(s = 1 ∧ 11 ≤ z) by rintro ⟨_, h⟩; omega)]
   by_cases h6 : s = 2 ∧ z = 7
   · rw [ite_eq_left h6]; exact hb2 h6
-  rw [ite_eq_right h6, ite_eq_right (show ¬(s = 2 ∧ z = 8) by omega),
-    ite_eq_right (show ¬(s = 2 ∧ 9 ≤ z) by omega), ite_eq_right (show ¬(3 ≤ s ∧ z = 6) by omega)]
-  have h10 : 3 ≤ s ∧ 7 ≤ z := by omega
+  rw [ite_eq_right h6, ite_eq_right (show ¬(s = 2 ∧ z = 8) by rintro ⟨_, h⟩; omega),
+    ite_eq_right (show ¬(s = 2 ∧ 9 ≤ z) by rintro ⟨_, h⟩; omega), ite_eq_right (show ¬(3 ≤ s ∧ z = 6) by rintro ⟨_, h⟩; omega)]
+  have hsne2 : s ≠ 2 := fun hs => h6 ⟨hs, h7s2.1⟩
+  have h10 : 3 ≤ s ∧ 7 ≤ z := ⟨by omega, by omega⟩
   rw [ite_eq_left h10]
   exact hb3 h10
 
@@ -253,7 +267,7 @@ private lemma scaled_z_le_6_elim {a b c n K z s U V1 V2 : ℕ}
     simp only [Reduction.hexFib8, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem_exp
     have h56 : 5 ≤ z ∧ z ≤ 6 := by
       rcases hmem_exp with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
-        ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;> omega
+        ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;> exact ⟨by omega, by omega⟩
     have hcap : c ≤ scaledBoxCap K z s := by
       rcases hmem_exp with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
         ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
@@ -283,8 +297,8 @@ private lemma prim_z_ge_three_elim {U V c K z s : ℕ} (hp : Elementary.PythPrim
       have hcap : c ≤ primBoxCap K z s := by
         subst hz_eq18 hs_eq1
         unfold primBoxCap FiniteScan.primBoxCap
-        rw [ite_eq_right (by omega), ite_eq_right (fun h => by have := h.1; omega),
-          ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
+        rw [ite_eq_right (by norm_num), ite_eq_right (fun h => by have := h.1; omega),
+          ite_eq_right (by norm_num), ite_eq_right (by norm_num), ite_eq_left (by norm_num)]
         exact hbd
       exact FiniteScan.prim_bounded_elim hp hz3 hz18 hKz hs1 hcap heq
   have hz17 : z ≤ 17 := by omega
@@ -315,7 +329,7 @@ private lemma prim_z_ge_three_elim {U V c K z s : ℕ} (hp : Elementary.PythPrim
     have hcap : c ≤ primBoxCap (z + 1) z s := by
       unfold primBoxCap FiniteScan.primBoxCap
       by_cases h1 : s = 1 ∧ z = 8
-      · omega
+      · have := h1.2; omega
       · rw [ite_eq_right h1, ite_eq_left ⟨by omega, Or.inr (Or.inr rfl)⟩]
         exact h7168
     exact FiniteScan.prim_bounded_elim hp hz3 hz18 hKz hs1 hcap heq

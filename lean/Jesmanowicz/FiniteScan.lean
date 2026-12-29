@@ -28,6 +28,7 @@ There are NO `sorry`s, NO `admit`s, and NO custom `axiom`s anywhere in this file
 
 set_option autoImplicit false
 set_option maxHeartbeats 800000
+set_option exponentiation.threshold 512
 
 namespace Jesmanowicz.FiniteScan
 
@@ -126,7 +127,7 @@ lemma floorRoot_spec {x e : ℕ} (he : 0 < e) (hx : x < 2 ^ 260) :
     (floorRoot x e) ^ e ≤ x ∧ x < (floorRoot x e + 1) ^ e := by
   unfold floorRoot
   by_cases hx0 : x = 0
-  · subst hx0; simp [Nat.zero_pow he.ne']
+  · subst hx0; simp [Nat.zero_pow he]
   · rw [ite_eq_right hx0]
     have hhi_pow : x < (2 ^ (x.log2 / e + 1)) ^ e := by
       have hlt : x < 2 ^ (x.log2 + 1) := (Nat.log2_lt hx0).mp (Nat.lt_succ_self _)
@@ -148,19 +149,19 @@ lemma floorRoot_spec {x e : ℕ} (he : 0 < e) (hx : x < 2 ^ 260) :
       · rw [min_eq_right hge]
         exact hhi_pow.trans_le (Nat.pow_le_pow_left (Nat.le_succ _) e)
     exact rootAux_spec x e he 260 0 (min x (2 ^ (x.log2 / e + 1)))
-      (Nat.zero_le _) (by simp [Nat.zero_pow he.ne']) hhi_bound
+      (Nat.zero_le _) (by simp [Nat.zero_pow he]) hhi_bound
       (by have := (min_le_left x (2 ^ (x.log2 / e + 1))).trans_lt hx; omega)
 
 lemma floorRoot_eq_of_pow {x e m : ℕ} (he : 0 < e) (hx : x < 2 ^ 260) (hme : m ^ e = x) :
     floorRoot x e = m := by
+  subst hme
   have ⟨h1, h2⟩ := floorRoot_spec he hx
-  rw [← hme] at h1 h2
-  have hle : floorRoot x e ≤ m := by
+  have hle : floorRoot (m ^ e) e ≤ m := by
     by_contra hgt; push Not at hgt
     have := Nat.pow_lt_pow_left hgt he.ne'; omega
-  have hge : m ≤ floorRoot x e := by
+  have hge : m ≤ floorRoot (m ^ e) e := by
     by_contra hlt; push Not at hlt
-    have := Nat.pow_le_pow_left (show floorRoot x e + 1 ≤ m by omega) e
+    have := Nat.pow_le_pow_left (show floorRoot (m ^ e) e + 1 ≤ m by omega) e
     omega
   omega
 
@@ -193,7 +194,7 @@ private def loopPrimS (U V cz : ℕ) : ℕ → ℕ → Bool
     if cz ≤ Vs then true
     else
       let rem := cz - Vs
-      checkHasPow U (U * U) rem 200 && loopPrimS U V cz fuel (Vs * V)
+      checkHasPow U (U * U) rem 240 && loopPrimS U V cz fuel (Vs * V)
 
 private lemma checkHasPow_sound_log (base target : ℕ) (hb : 2 ≤ base) :
     ∀ fuel cur : ℕ, 1 ≤ cur → target < cur * 2 ^ fuel → checkHasPow base cur target fuel = true →
@@ -233,7 +234,7 @@ private lemma checkHasPow_sound_log (base target : ℕ) (hb : 2 ≤ base) :
       exact hih
 
 private lemma loopPrimS_sound_log (U V cz : ℕ) (hU : 2 ≤ U) (hV : 2 ≤ V) :
-    ∀ fuel Vs : ℕ, 1 ≤ Vs → cz < Vs * 2 ^ fuel → cz < 2 ^ 200 →
+    ∀ fuel Vs : ℕ, 1 ≤ Vs → cz < Vs * 2 ^ fuel → cz < 2 ^ 240 →
       loopPrimS U V cz fuel Vs = true →
       ∀ m : ℕ, ∀ k : ℕ, U * U * U ^ k + Vs * V ^ m ≠ cz := by
   intro fuel
@@ -244,7 +245,7 @@ private lemma loopPrimS_sound_log (U V cz : ℕ) (hU : 2 ≤ U) (hV : 2 ≤ V) :
     have h2 : 0 < U * U * U ^ k := mul_pos (mul_pos (by omega) (by omega)) (pow_pos (by omega) k)
     simp at hlt; omega
   | succ f ih =>
-    intro Vs hVs1 hlt hcz200 hok m k
+    intro Vs hVs1 hlt hcz240 hok m k
     unfold loopPrimS at hok
     by_cases hge : cz ≤ Vs
     · rw [ite_eq_left hge] at hok
@@ -255,13 +256,13 @@ private lemma loopPrimS_sound_log (U V cz : ℕ) (hU : 2 ≤ U) (hV : 2 ≤ V) :
     cases m with
     | zero =>
       simp only [pow_zero, mul_one]
-      have hrem_lt : cz - Vs < (U * U) * 2 ^ 200 := by
+      have hrem_lt : cz - Vs < (U * U) * 2 ^ 240 := by
         have h1 : 1 ≤ U * U := by nlinarith
         calc cz - Vs ≤ cz := Nat.sub_le _ _
-          _ < 2 ^ 200 := hcz200
-          _ = 1 * 2 ^ 200 := (one_mul _).symm
-          _ ≤ (U * U) * 2 ^ 200 := Nat.mul_le_mul_right _ h1
-      exact fun heq => checkHasPow_sound_log U (cz - Vs) hU 200 (U * U) (by nlinarith)
+          _ < 2 ^ 240 := hcz240
+          _ = 1 * 2 ^ 240 := (one_mul _).symm
+          _ ≤ (U * U) * 2 ^ 240 := Nat.mul_le_mul_right _ h1
+      exact fun heq => checkHasPow_sound_log U (cz - Vs) hU 240 (U * U) (by nlinarith)
         hrem_lt hok.1 k (by omega)
     | succ m' =>
       have h2 : Vs * 2 ≤ Vs * V := Nat.mul_le_mul_left Vs hV
@@ -270,13 +271,13 @@ private lemma loopPrimS_sound_log (U V cz : ℕ) (hU : 2 ≤ U) (hV : 2 ≤ V) :
         calc cz < Vs * (2 * 2 ^ f) := hlt
           _ = (Vs * 2) * 2 ^ f := by ring
           _ ≤ (Vs * V) * 2 ^ f := Nat.mul_le_mul_right _ h2
-      have hih := ih (Vs * V) (by nlinarith) hlt' hcz200 hok.2 m' k
+      have hih := ih (Vs * V) (by nlinarith) hlt' hcz240 hok.2 m' k
       rw [pow_succ', ← mul_assoc]
       exact hih
 
 private def checkPrimTripleZ (U V c z : ℕ) : Bool :=
   let cz := c ^ z
-  loopPrimS U V cz 200 V
+  loopPrimS U V cz 240 V
 
 private def checkPrimTripleGo (U V c : ℕ) : ℕ → ℕ → Bool
   | 0, _ => true
@@ -290,10 +291,10 @@ private lemma checkPrimTriple_sound {U V c z K s : ℕ}
     (hz3 : 3 ≤ z) (hz18 : z ≤ 18) (hK2 : 2 ≤ K) (hs1 : 1 ≤ s)
     (hok : checkPrimTriple U V c = true) :
     U ^ K + V ^ s ≠ c ^ z := by
-  have hcz_lt : c ^ z < 2 ^ 200 := by
+  have hcz_lt : c ^ z < 2 ^ 240 := by
     calc c ^ z ≤ 7168 ^ z := Nat.pow_le_pow_left hc z
       _ ≤ 7168 ^ 18 := Nat.pow_le_pow_right (by norm_num) hz18
-      _ < 2 ^ 200 := by norm_num
+      _ < 2 ^ 240 := by norm_num
   have hgo : ∀ fuel z0 : ℕ, checkPrimTripleGo U V c fuel z0 = true →
       ∀ z' : ℕ, z0 ≤ z' → z' < z0 + fuel → checkPrimTripleZ U V c z' = true := by
     intro fuel
@@ -308,11 +309,11 @@ private lemma checkPrimTriple_sound {U V c z K s : ℕ}
       · exact ih (z0 + 1) h.2 z' (by omega) (by omega)
   have htz := hgo 16 3 hok z hz3 (by omega)
   unfold checkPrimTripleZ at htz
-  have hVs_lt : c ^ z < V * 2 ^ 200 := by
-    calc c ^ z < 2 ^ 200 := hcz_lt
-      _ = 1 * 2 ^ 200 := (one_mul _).symm
-      _ ≤ V * 2 ^ 200 := Nat.mul_le_mul_right _ (by omega)
-  have hno := loopPrimS_sound_log U V (c ^ z) hU hV 200 V (by omega) hVs_lt hcz_lt htz (s - 1) (K - 2)
+  have hVs_lt : c ^ z < V * 2 ^ 240 := by
+    calc c ^ z < 2 ^ 240 := hcz_lt
+      _ = 1 * 2 ^ 240 := (one_mul _).symm
+      _ ≤ V * 2 ^ 240 := Nat.mul_le_mul_right _ (by omega)
+  have hno := loopPrimS_sound_log U V (c ^ z) hU hV 240 V (by omega) hVs_lt hcz_lt htz (s - 1) (K - 2)
   have hU_eq : U * U * U ^ (K - 2) = U ^ K := by
     calc U * U * U ^ (K - 2) = U ^ 2 * U ^ (K - 2) := by ring
       _ = U ^ (2 + (K - 2)) := (pow_add U 2 (K - 2)).symm
@@ -423,7 +424,9 @@ theorem prim_small_c_elim {U V c K z s : ℕ}
   have hpair := checkPrimS0Loop_sound 7168 r r 1 hrow s0 hs01 hs0r (by omega) hcop_rs
   rcases hg with rfl | rfl
   · have hpar : (r + s0) % 2 = 0 := by
-      have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by have : r ^ 2 + s0 ^ 2 = 2 * c := by omega; omega
+      have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by
+        have h2c' : r ^ 2 + s0 ^ 2 = 2 * c := by omega
+        omega
       have hr2 : r ^ 2 % 2 = r % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt r (by omega : 0 < 2); interval_cases r % 2 <;> norm_num
       have hs2 : s0 ^ 2 % 2 = s0 % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt s0 (by omega : 0 < 2); interval_cases s0 % 2 <;> norm_num
       omega
@@ -453,7 +456,7 @@ private def checkScaledOneV1 (U V c z s V1 : ℕ) : Bool :=
       else
         let rem := c ^ z - V2 ^ s
         let cur := U ^ (z + 1) * n
-        checkHasPow (U * n) cur rem 200
+        checkHasPow (U * n) cur rem 240
 
 private def checkScaledDivs (U V c z s : ℕ) : ℕ → ℕ → Bool
   | 0, _ => true
@@ -612,17 +615,18 @@ private lemma checkScaledTriple_sound {a b c n K z s U V1 V2 : ℕ}
     simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, bne_eq_false_iff_eq]
     exact ⟨by omega, hr.hV1_eq.symm⟩
   rw [ite_eq_right (by rw [hcond2]; decide)] at hone
-  have hcz_lt : c ^ z < 2 ^ 200 := by
+  have hcz_lt : c ^ z < 2 ^ 240 := by
     calc c ^ z ≤ 3750 ^ z := Nat.pow_le_pow_left hc z
       _ ≤ 3750 ^ 17 := Nat.pow_le_pow_right (by norm_num) hz17
-      _ < 2 ^ 200 := by norm_num
-  have hcur_pos : 1 ≤ U ^ (z + 1) * n := mul_pos (pow_pos (by omega) _) (by omega)
-  have hrem_lt : c ^ z - V2 ^ s < (U ^ (z + 1) * n) * 2 ^ 200 := by
+      _ < 2 ^ 240 := by norm_num
+  have hcur_pos : 1 ≤ U ^ (z + 1) * n :=
+    Nat.succ_le_of_lt (mul_pos (pow_pos (by omega : 0 < U) (z + 1)) (by omega : 0 < n))
+  have hrem_lt : c ^ z - V2 ^ s < (U ^ (z + 1) * n) * 2 ^ 240 := by
     calc c ^ z - V2 ^ s ≤ c ^ z := Nat.sub_le _ _
-      _ < 2 ^ 200 := hcz_lt
-      _ = 1 * 2 ^ 200 := (one_mul _).symm
-      _ ≤ (U ^ (z + 1) * n) * 2 ^ 200 := Nat.mul_le_mul_right _ hcur_pos
-  have hno := checkHasPow_sound_log (U * n) (c ^ z - V2 ^ s) (by nlinarith) 200 (U ^ (z + 1) * n)
+      _ < 2 ^ 240 := hcz_lt
+      _ = 1 * 2 ^ 240 := (one_mul _).symm
+      _ ≤ (U ^ (z + 1) * n) * 2 ^ 240 := Nat.mul_le_mul_right _ hcur_pos
+  have hno := checkHasPow_sound_log (U * n) (c ^ z - V2 ^ s) (by nlinarith) 240 (U ^ (z + 1) * n)
     hcur_pos hrem_lt hone (K - (z + 1))
   have hpow_eq : U ^ (z + 1) * n * (U * n) ^ (K - (z + 1)) = U ^ K * n ^ (K - z) := by
     rw [mul_pow]
@@ -704,7 +708,9 @@ theorem scaled_small_c_elim {a b c n K z s U V1 V2 : ℕ}
   have ⟨_, _, _, _, _, hVc⟩ := pyth_bounds hprimUV
   rcases hg with rfl | rfl
   · have hpar : (r + s0) % 2 = 0 := by
-      have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by have : r ^ 2 + s0 ^ 2 = 2 * c := by omega; omega
+      have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by
+        have h2c' : r ^ 2 + s0 ^ 2 = 2 * c := by omega
+        omega
       have hr2 : r ^ 2 % 2 = r % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt r (by omega : 0 < 2); interval_cases r % 2 <;> norm_num
       have hs2 : s0 ^ 2 % 2 = s0 % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt s0 (by omega : 0 < 2); interval_cases s0 % 2 <;> norm_num
       omega
@@ -834,7 +840,6 @@ private lemma checkFloorOne_elim {a b c n z s U V1 V2 : ℕ}
   have hcond1 : (decide (n < 2) || decide (n > V1 * V2 * (V1 * V2))) = false := by
     simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not]
     exact ⟨by omega, by rw [← sq]; omega⟩
-  dsimp only at hok
   rw [ite_eq_right (by rw [hcond1]; decide)] at hok
   have hV1_root : floorRoot (n ^ (z - s)) s = V1 :=
     floorRoot_eq_of_pow hr.hs_pos hn_pow_lt hr.hV1_eq
@@ -905,7 +910,9 @@ theorem scaled_floor_elim {a b c n K z s U V1 V2 : ℕ}
     have hpair := checkFloorS0Loop_sound 8 4 700000 r r 1 hrow s0 hs01 hs0r (by omega) hcop_rs
     rcases hg with rfl | rfl
     · have hpar : (r + s0) % 2 = 0 := by
-        have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by have : r ^ 2 + s0 ^ 2 = 2 * c := by omega; omega
+        have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by
+        have h2c' : r ^ 2 + s0 ^ 2 = 2 * c := by omega
+        omega
         have hr2 : r ^ 2 % 2 = r % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt r (by omega : 0 < 2); interval_cases r % 2 <;> norm_num
         have hs2 : s0 ^ 2 % 2 = s0 % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt s0 (by omega : 0 < 2); interval_cases s0 % 2 <;> norm_num
         omega
@@ -973,7 +980,9 @@ theorem scaled_floor_elim {a b c n K z s U V1 V2 : ℕ}
     have hpair := checkFloorS0Loop_sound 6 4 200000 r r 1 hrow s0 hs01 hs0r (by omega) hcop_rs
     rcases hg with rfl | rfl
     · have hpar : (r + s0) % 2 = 0 := by
-        have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by have : r ^ 2 + s0 ^ 2 = 2 * c := by omega; omega
+        have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by
+        have h2c' : r ^ 2 + s0 ^ 2 = 2 * c := by omega
+        omega
         have hr2 : r ^ 2 % 2 = r % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt r (by omega : 0 < 2); interval_cases r % 2 <;> norm_num
         have hs2 : s0 ^ 2 % 2 = s0 % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt s0 (by omega : 0 < 2); interval_cases s0 % 2 <;> norm_num
         omega
@@ -1064,6 +1073,7 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
   have hbb_le : 2 * bb ≤ r * r := by
     have : 2 * bb ≤ 4 * K * bb := by nlinarith only [hK1]
     exact this.trans hr_sq
+  have hbb_pos : 0 < bb := mul_pos hs0 hs0
   have hsub_pos : 0 < r * r - bb := by omega
   have hsub_posR : (0 : ℝ) < ((r * r - bb : ℕ) : ℝ) := by exact_mod_cast hsub_pos
   have hsub_eq : ((r * r - bb : ℕ) : ℝ) = (r : ℝ) ^ 2 - (bb : ℝ) := by
@@ -1097,7 +1107,7 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
       dsimp [C0]
       rw [Nat.cast_mul, Nat.cast_pow, Nat.cast_pow, Nat.cast_mul]
       change (2 : ℝ) ^ (z - s) * ((g : ℝ) * ((r * r - bb : ℕ) : ℝ)) ^ s = _
-      rw [hsub_eq]; push_cast; ring
+      rw [hsub_eq]
     rw [Int.cast_sub, Int.cast_sub, Int.cast_natCast, Int.cast_natCast, Int.cast_natCast,
       hA0_eq, hB0_eq, hC0_eq] at hR
     linarith
@@ -1198,8 +1208,8 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
     have hCu_le : (1 + u) ^ s ≤ 1 + (s : ℝ) * u + (s : ℝ) ^ 2 * u ^ 2 :=
       one_add_pow_le_quad hu_nn s hsu_le1
     have hmu_ge : 1 + (K : ℝ) / (r : ℝ) ≤ mu := by
-      have := one_add_mul_le_pow_nn (by positivity : (0 : ℝ) ≤ 1 / (r : ℝ)) K
-      simpa [mu, mul_one_div] using this
+      have h1 := one_add_mul_le_pow_nn (by positivity : (0 : ℝ) ≤ 1 / (r : ℝ)) K
+      rwa [mul_one_div] at h1
     have hcmp : 1 + (s : ℝ) * u + (s : ℝ) ^ 2 * u ^ 2 < 1 + (K : ℝ) / (r : ℝ) := by
       have hs2u2 : (s : ℝ) ^ 2 * u ^ 2 ≤ 36 * (s : ℝ) ^ 2 / (r : ℝ) ^ 2 := by
         have hu2 : u ^ 2 ≤ (6 / (r : ℝ)) ^ 2 := pow_le_pow_left₀ hu_nn hu_le 2
@@ -1251,6 +1261,7 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
         have := div_pos hnum_pos (mul_pos (sq_pos_of_pos hr_posR) hden_pos)
         linarith
       dsimp [u] at hs2u2 ⊢
+      rw [← mul_div_assoc]
       linarith
     have hC_eq : C1 = (1 + u) ^ s * C0 := by
       dsimp [C1, C0, u]
@@ -1281,7 +1292,7 @@ private lemma fNS0_step_pos {K z s n g V1s s0 r : ℕ}
       dsimp [C1]
       rw [Nat.cast_mul, Nat.cast_pow, Nat.cast_pow, Nat.cast_mul]
       change (2 : ℝ) ^ (z - s) * ((g : ℝ) * (((r + 1) * (r + 1) - bb : ℕ) : ℝ)) ^ s = _
-      rw [hsub1_eq]; push_cast; ring
+      rw [hsub1_eq]
     rw [Int.cast_sub, Int.cast_sub, Int.cast_natCast, Int.cast_natCast, Int.cast_natCast,
       hA1_eq, hB1_eq, hC1_eq]
     linarith
@@ -1498,7 +1509,7 @@ private lemma checkNS0S0_sound {K z s n g V1s R scale B s0 r : ℕ}
               by_cases heq : x = mid
               · subst heq; exact hne hfx
               · have := fNS0_pos_of_gt hs1 h2s hKz hK2z hn hg1 hV1s hs01 hbig_st hsq_st
-                  (by omega : start ≤ x) (by omega : x < mid) hfx.le
+                  (by omega : start ≤ x) (by omega : x < mid) hfx.ge
                 omega
             exact ih (mid + 1) hi (by omega) (by rw [pow_succ] at hspan; omega) hok' x (by omega) h2 hfx
           · rw [ite_eq_right hneg] at hok'
@@ -1546,7 +1557,7 @@ private lemma checkNS0Exact_sound {K z s nLo nHi cMax U V c n V1 V2 : ℕ}
           have hV1r : floorRoot (n ^ (z - s)) s = V1 :=
             floorRoot_eq_of_pow hs1 hbounds_ok.2.2.2.1 hV1_eq
           rw [hV1r, ite_eq_right (by simp [hV1_eq])] at hn1'
-          exact Bool.and_eq_true.mp hn1'
+          rwa [Bool.and_eq_true] at hn1'
       · exact ih (a + 1) (by omega) h.2 (by omega) h2
   unfold checkNS0Exact at hok
   rw [ite_eq_right (by omega : ¬ (nHi < nLo))] at hok
@@ -1559,6 +1570,7 @@ private lemma checkNS0Exact_sound {K z s nLo nHi cMax U V c n V1 V2 : ℕ}
   have h2V : g * (r * r - s0 * s0) = 2 * V := by rcases hg with rfl | rfl <;> (rw [← sq, ← sq]; omega)
   have hzero : fNS0 K z s n g (n ^ (z - s)) s0 r = 0 := by
     unfold fNS0
+    dsimp only
     have h1 : n ^ (z - s) * (g * (r * r + s0 * s0)) ^ z = 2 ^ z * V1 ^ s * c ^ z := by
       rw [h2c, mul_pow, hV1_eq]; ring
     have h2 : (g * s0) ^ K * n ^ (K - s) * 2 ^ z * r ^ K = 2 ^ z * V1 ^ s * (U ^ K * n ^ (K - z)) := by
@@ -1585,7 +1597,7 @@ private lemma checkNS0Exact_sound {K z s nLo nHi cMax U V c n V1 V2 : ℕ}
       exact (Nat.le_div_iff_mul_le hg_pos).mpr (by rwa [mul_comm])
     exact (Nat.le_sqrt.mpr (by simpa [sq] using hsq)).trans (Nat.le_succ _)
   have hbase_lt_r : baseRhs < r ^ deg := by
-    have h1 : U ^ K * n ^ (K - z) < c ^ z := by have := pow_pos hV2_pos s; omega
+    have h1 : U ^ K * n ^ (K - z) < c ^ z := by have := pow_pos (by omega : 0 < V2) s; omega
     have hc_lt : c < g * r ^ 2 := by linarith only [hadd, hp.2.1]
     have h2 : (g * r * s0) ^ K * n ^ (K - z) < (g * r ^ 2) ^ z :=
       lt_of_lt_of_le (hU ▸ h1) (Nat.pow_le_pow_left hc_lt.le z)
@@ -1597,7 +1609,7 @@ private lemma checkNS0Exact_sound {K z s nLo nHi cMax U V c n V1 V2 : ℕ}
             calc g ^ z * r ^ K * (g ^ (K - z) * n ^ (K - z) * s0 ^ K)
                 = (g ^ z * g ^ (K - z)) * r ^ K * s0 ^ K * n ^ (K - z) := by ring
               _ = _ := by rw [this]
-        _ = (g * r * s0) ^ K * n ^ (K - z) := by rw [mul_pow, mul_pow]; ring
+        _ = (g * r * s0) ^ K * n ^ (K - z) := by rw [mul_pow, mul_pow]
         _ < (g * r ^ 2) ^ z := h2
         _ = g ^ z * r ^ K * r ^ deg := by
             rw [mul_pow, ← pow_mul, mul_assoc, ← pow_add, show K + deg = 2 * z by dsimp [deg]; omega]
@@ -1667,7 +1679,9 @@ private lemma checkNS0Exact_sound {K z s nLo nHi cMax U V c n V1 V2 : ℕ}
     omega
   rcases hg with rfl | rfl
   · have hpar : r % 2 = 1 ∧ s0 % 2 = 1 ∨ r % 2 = 0 ∧ s0 % 2 = 0 := by
-      have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by have : r ^ 2 + s0 ^ 2 = 2 * c := by omega; omega
+      have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by
+        have h2c' : r ^ 2 + s0 ^ 2 = 2 * c := by omega
+        omega
       have hr2 : r ^ 2 % 2 = r % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt r (by omega : 0 < 2); interval_cases r % 2 <;> norm_num
       have hs2 : s0 ^ 2 % 2 = s0 % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt s0 (by omega : 0 < 2); interval_cases s0 % 2 <;> norm_num
       omega
@@ -1677,9 +1691,11 @@ private lemma checkNS0Exact_sound {K z s nLo nHi cMax U V c n V1 V2 : ℕ}
       · exfalso
         have h2 : 2 ∣ Nat.gcd r s0 := Nat.dvd_gcd (Nat.dvd_of_mod_eq_zero hr0) (Nat.dvd_of_mod_eq_zero hs00)
         rw [hcop_rs.gcd_eq_one] at h2; omega
-    exact checkNS0S0_sound hs1 h2s hKz hK2z (by omega) (Or.inl rfl) (pow_pos (by omega) _)
+    exact checkNS0S0_sound hs1 h2s hKz hK2z (by omega : 1 ≤ n) (Or.inl rfl)
+      (Nat.succ_le_of_lt (pow_pos (by omega : 0 < n) (z - s)))
       hs01 hs0B (fun _ => hs0_odd) rfl hs0r hr_lo2 hr_le_R hr_hi2 hR_lt64 hok1 hzero
-  · exact checkNS0S0_sound hs1 h2s hKz hK2z (by omega) (Or.inr rfl) (pow_pos (by omega) _)
+  · exact checkNS0S0_sound hs1 h2s hKz hK2z (by omega : 1 ≤ n) (Or.inr rfl)
+      (Nat.succ_le_of_lt (pow_pos (by omega : 0 < n) (z - s)))
       hs01 hs0B (fun h => by omega) rfl hs0r hr_lo2 hr_le_R hr_hi2 hR_lt64 hok2 hzero
 
 -- All 7 large `checkNS0Exact` certificates (each takes milliseconds to ~3s in native_decide!)
@@ -1785,6 +1801,7 @@ private lemma check763HighR_sound (g R : ℕ) :
           rw [ite_eq_right (by omega : ¬ (B < sa)), Bool.and_eq_true] at hs
           by_cases heqs : s0 = sa
           · subst heqs
+            dsimp only
             intro hn2 hmod hcopv
             have hs_ok := hs.1
             have hskip : ¬ (((g == 1 && s0 % 2 == 0) || (Nat.gcd r s0 != 1)) = true) := by
@@ -1836,7 +1853,7 @@ private lemma scaled_763_high_elim {a b c n U V1 V2 : ℕ}
         _ ≤ 5 * 133773075823 ^ 7 := Nat.mul_le_mul_left 5 (Nat.pow_le_pow_left (by omega) 7)
         _ < 4 * 463000000 ^ 9 := by norm_num
     by_contra hgt; push Not at hgt
-    have := Nat.pow_le_pow_left hgt 9; omega
+    have := Nat.pow_lt_pow_left hgt (by norm_num : 9 ≠ 0); omega
   have hV2_lt_U7 : V2 ^ 3 < U ^ 7 := by
     have hV2_sq : V2 ^ 2 < c := by
       have h1 : V1 ^ 2 * V2 ^ 2 < c ^ 2 := by rw [← mul_pow]; exact Nat.pow_lt_pow_left hVc (by norm_num)
@@ -1870,7 +1887,10 @@ private lemma scaled_763_high_elim {a b c n U V1 V2 : ℕ}
         _ < 16 * c ^ 10 := hV6_lt
         _ = (4 * c ^ 5) ^ 2 := by ring
         _ < (5 * U ^ 7) ^ 2 := Nat.pow_lt_pow_left h5U7 (by norm_num)
-    have : 5 * V2 ^ 3 < 5 * U ^ 7 := by nlinarith only [this]
+    have : 5 * V2 ^ 3 < 5 * U ^ 7 := by
+      by_contra hge; push Not at hge
+      have := Nat.pow_le_pow_left hge 2
+      omega
     omega
   obtain ⟨g, r, s0, hg, hs01, hs0r, hcop_rs, hadd, hsub, hU⟩ := pyth_param hprimUV
   have hg_pos : 1 ≤ g := by rcases hg with rfl | rfl <;> omega
@@ -1906,7 +1926,9 @@ private lemma scaled_763_high_elim {a b c n U V1 V2 : ℕ}
       by_contra hgt; push Not at hgt
       have : 30431 ^ 2 ≤ r ^ 2 := Nat.pow_le_pow_left hgt 2; omega
     have hpar : r % 2 = 1 ∧ s0 % 2 = 1 := by
-      have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by have : r ^ 2 + s0 ^ 2 = 2 * c := by omega; omega
+      have hsq : (r ^ 2 + s0 ^ 2) % 2 = 0 := by
+        have h2c' : r ^ 2 + s0 ^ 2 = 2 * c := by omega
+        omega
       have hr2 : r ^ 2 % 2 = r % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt r (by omega : 0 < 2); interval_cases r % 2 <;> norm_num
       have hs2 : s0 ^ 2 % 2 = s0 % 2 := by rw [sq, Nat.mul_mod]; have := Nat.mod_lt s0 (by omega : 0 < 2); interval_cases s0 % 2 <;> norm_num
       by_cases hr1 : r % 2 = 1
@@ -1982,8 +2004,10 @@ private lemma curve_strictMono {X z s : ℕ} (hX : 3 ≤ X) (hs1 : 1 ≤ s) (hsz
   have hw_ge_y : y < ((X : ℝ) ^ 2 + y ^ 2) ^ ((1 : ℝ) / 2) := by
     have : y ^ 2 < (X : ℝ) ^ 2 + y ^ 2 := by nlinarith only [hX_posR]
     have h1 := Real.rpow_lt_rpow (sq_nonneg y) this (by norm_num : (0 : ℝ) < 1 / 2)
-    rwa [← Real.rpow_natCast y 2, ← Real.rpow_mul hy_pos.le,
-      show ((2 : ℕ) : ℝ) * (1 / 2) = 1 by norm_num, Real.rpow_one] at h1
+    have hsq : (y ^ 2) ^ ((1 : ℝ) / 2) = y := by
+      rw [← Real.rpow_natCast y 2, ← Real.rpow_mul hy_pos.le,
+        show ((2 : ℕ) : ℝ) * (1 / 2) = 1 by norm_num, Real.rpow_one]
+    rwa [hsq] at h1
   have hw_ge_1 : 1 ≤ ((X : ℝ) ^ 2 + y ^ 2) ^ ((1 : ℝ) / 2) := by linarith
   have hw_pow : ∀ k : ℕ, (((X : ℝ) ^ 2 + y ^ 2) ^ ((1 : ℝ) / 2)) ^ k =
       ((X : ℝ) ^ 2 + y ^ 2) ^ ((k : ℝ) / 2) := by
@@ -2139,7 +2163,7 @@ private lemma bsearchD_sound {K z s X : ℕ} (hX : 3 ≤ X) (hs1 : 1 ≤ s) (hsz
         by_contra hge; push Not at hge
         by_cases heq : D = mid
         · subst heq; exact hmid_ok hdiv hDz
-        · have := hXVal_pos_of_gt hX hs1 hsz (by omega) (by omega : mid < D) (by omega) hDz.le
+        · have := hXVal_pos_of_gt hX hs1 hsz (by omega) (by omega : mid < D) (by omega) hDz.ge
           omega
       by_cases hml : mid = lo
       · omega
@@ -2211,7 +2235,11 @@ private lemma checkXRange_sound {K z s XMax X Y W_hyp : ℕ}
     unfold hXVal
     have h1 : (X * X + D * D) ^ z = (2 * D) ^ z * W_hyp ^ z := by rw [← h2DW, mul_pow]
     have h2 : (2 * D) ^ (z - s) * (X * X - D * D) ^ s = (2 * D) ^ z * Y ^ s := by
-      rw [← h2DY, mul_pow, ← mul_assoc, ← pow_add, Nat.sub_add_cancel hsz.le]
+      calc (2 * D) ^ (z - s) * (X * X - D * D) ^ s
+          = (2 * D) ^ (z - s) * (2 * D * Y) ^ s := by rw [← h2DY]
+        _ = (2 * D) ^ (z - s) * ((2 * D) ^ s * Y ^ s) := by rw [mul_pow (2 * D) Y s]
+        _ = ((2 * D) ^ (z - s) * (2 * D) ^ s) * Y ^ s := by ring
+        _ = (2 * D) ^ z * Y ^ s := by rw [← pow_add, Nat.sub_add_cancel hsz.le]
     rw [h1, h2]
     have hsum : (2 * D) ^ z * X ^ K + (2 * D) ^ z * Y ^ s = (2 * D) ^ z * W_hyp ^ z := by
       rw [← mul_add, heq]
@@ -2285,7 +2313,7 @@ theorem prim_bounded_elim {U V c K z s : ℕ}
     omega
   by_cases hK15 : K = 15
   · subst hK15
-    exact primitive_K_eq_2z_sub_1_elim_3_to_8 hp (by norm_num) (by norm_num) (by simpa using heq)
+    exact primitive_K_eq_2z_sub_1_elim_3_to_8 (z := 8) hp (by norm_num) (by norm_num) (by simpa using heq)
   by_cases hK16 : 16 ≤ K
   · have := primitive_sec53_c_le_7168 hp (by norm_num) (by norm_num) hKz (by norm_num)
       (Or.inr ⟨by norm_num, by omega⟩) heq
@@ -2325,11 +2353,13 @@ theorem prim_char0_13_elim {U V c K z s : ℕ}
           _ = c ^ 2 := by ring
           _ ≤ c ^ 7 := Nat.pow_le_pow_right (by omega) (by norm_num)
       have h4c7 : 4 * c ^ 7 < 4 * 370000000 ^ 7 := by
-        calc 4 * c ^ 7 ≤ 5 * U ^ 9 := by have : U ^ 9 + V = c ^ 7 := by simpa using heq; omega
+        calc 4 * c ^ 7 ≤ 5 * U ^ 9 := by
+              have hU9 : U ^ 9 + V = c ^ 7 := by simpa using heq
+              omega
           _ ≤ 5 * 4230194 ^ 9 := Nat.mul_le_mul_left 5 (Nat.pow_le_pow_left (by omega) 9)
           _ < 4 * 370000000 ^ 7 := by norm_num
       by_contra hgt; push Not at hgt
-      have := Nat.pow_le_pow_left hgt 7; omega
+      have := Nat.pow_lt_pow_left hgt (by norm_num : 7 ≠ 0); omega
     exact checkNS0Exact_sound hp le_rfl (by norm_num) (by norm_num) (by norm_num) le_rfl le_rfl le_rfl
       hc_le (one_mul V).symm le_rfl hp.2.1 (by norm_num) (by simpa using heq)
       ⟨by norm_num, by norm_num, by norm_num, by norm_num, sqrt_lt64 (by norm_num)⟩ prim_971_valid
@@ -2456,7 +2486,10 @@ theorem scaled_bounded_elim {a b c n K z s U V1 V2 : ℕ}
 theorem scaled_runge_11_elim {a b c n K z s U V1 V2 : ℕ}
     (hp : PythPrim a b c) (hn : 2 ≤ n) (hr : ScaledReduced a b c n K z s U V1 V2)
     (hmem : (K, z, s) ∈ Reduction.runge11) : False := by
-  have ⟨hX3, hYpos, hWpos, hpyth, heq⟩ := by
+  have ⟨hX3, hYpos, hWpos, hpyth, heq⟩ :
+      3 ≤ U * n ∧ 0 < V1 * V2 * n ∧ 0 < c * n ∧
+      (U * n) ^ 2 + (V1 * V2 * n) ^ 2 = (c * n) ^ 2 ∧
+      (U * n) ^ K + (V1 * V2 * n) ^ s = (c * n) ^ z := by
     have ⟨ha3, hb3, _, _, _, _⟩ := pyth_bounds hp
     have hU3 : 3 ≤ U := by rcases hr.uv_perm with ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> assumption
     have hVp : 0 < V1 * V2 := mul_pos (by have := hr.hV1_gt; omega) hr.hV2_pos
@@ -2499,7 +2532,9 @@ theorem scaled_runge_11_elim {a b c n K z s U V1 V2 : ℕ}
   · -- (7, 6, 1): Fiber.six clamp -> n ≤ 7, log c ≤ 31.43 -> c ≤ 45e12
     have hlogX : Real.log ((U * n : ℕ) : ℝ) ≤ 269 / 10 := by
       have hUn_le : ((U * n : ℕ) : ℝ) ≤ (48 : ℝ) * (10 : ℝ) ^ (10 : ℕ) := by
-        have hN : U * n ≤ 48 * 10 ^ 10 := by omega
+        have hN : U * n ≤ 48 * 10 ^ 10 := by
+          calc U * n ≤ 480000000000 := by omega
+            _ = 48 * 10 ^ 10 := by norm_num
         calc ((U * n : ℕ) : ℝ) ≤ ((48 * 10 ^ 10 : ℕ) : ℝ) := by exact_mod_cast hN
           _ = (48 : ℝ) * (10 : ℝ) ^ (10 : ℕ) := by push_cast; rfl
       have h1 : Real.log ((U * n : ℕ) : ℝ) ≤ Real.log ((48 : ℝ) * (10 : ℝ) ^ (10 : ℕ)) :=
@@ -2522,7 +2557,7 @@ theorem scaled_runge_11_elim {a b c n K z s U V1 V2 : ℕ}
       have hc_ltN : c < 45 * 10 ^ 12 := by
         have hc_lt' : (c : ℝ) < ((45 * 10 ^ 12 : ℕ) : ℝ) := by push_cast; exact hc_lt
         exact_mod_cast hc_lt'
-      omega
+      norm_num at hc_ltN; omega
     have hpow_lt : n ^ 5 < 2 ^ 260 := by
       calc n ^ 5 ≤ 7 ^ 5 := Nat.pow_le_pow_left hn7 5
         _ < 2 ^ 260 := by norm_num
@@ -2535,7 +2570,8 @@ theorem scaled_runge_11_elim {a b c n K z s U V1 V2 : ℕ}
       have hn_eq : n = V1 := (Nat.pow_left_inj (by norm_num : 3 ≠ 0)).mp (by simpa using hr.hV1_eq.symm)
       have hn_le : n ≤ 6855 := by
         rw [hn_eq]; by_contra hgt; push Not at hgt
-        have : 6856 ^ 2 ≤ V1 ^ 2 := Nat.pow_le_pow_left hgt 2; omega
+        have h6856 : 6856 ^ 2 ≤ V1 ^ 2 := Nat.pow_le_pow_left hgt 2
+        norm_num at h6856; omega
       have hpow_lt : n ^ 3 < 2 ^ 260 := by
         calc n ^ 3 ≤ 6855 ^ 3 := Nat.pow_le_pow_left hn_le 3
           _ < 2 ^ 260 := by norm_num
